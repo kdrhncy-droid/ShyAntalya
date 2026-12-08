@@ -1,0 +1,6 @@
+{
+  "name": "Antalya Kurye 07",
+  "description": "Antalya sokaklarında 3D kuryelik yap, gerçek semtler ve simge yapılar arasında teslimat tamamla, aracını geliştir ve kendi lojistik şirketini büyüt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
