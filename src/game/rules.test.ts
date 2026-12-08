@@ -949,7 +949,9 @@ test('Step 1 Overhaul: Multi-tier Auto Galleries, 3 Sanayi Complexes & 6 Special
     const neg = negotiateGalleryVehicle(sBargain, 'doblo', 'gallery_esnaf_kepez');
     sBargain = neg.nextState;
   }
-  assert.equal(sBargain.negotiatedVehicleDiscounts.doblo, 22);
+  assert.equal(sBargain.negotiatedDiscountsByGallery?.gallery_esnaf_kepez?.doblo, 22);
+  assert.equal(getGalleryVehiclePricing(sBargain, 'doblo', 'showroom_07').discountPct, 0);
+  assert.equal(getGalleryVehiclePricing(sBargain, 'doblo', 'gallery_vip_lara').discountPct, 0);
 
   // Buying at VIP Plaza grants free Level 1 engine & suspension upgrades
   const vipBuy = buyOrSelectVehicleAtGallery(baseState, 'doblo', 'gallery_vip_lara');
@@ -986,8 +988,9 @@ test('Step 1 Overhaul: Multi-tier Auto Galleries, 3 Sanayi Complexes & 6 Special
   ];
   const uturnGuide = computeTurnGuidance(
     { x: 0, z: 0 },
-    0, // Facing +Z while route goes toward -Z (opposite!)
-    route
+    Math.PI, // Facing +Z while route goes toward -Z (opposite!)
+    route,
+    'CUMHURİYET CD.'
   );
   assert.equal(uturnGuide.direction, 'uturn', 'Opposite heading must trigger U-turn instruction');
   assert.ok(uturnGuide.label.toLowerCase().includes('u dönüşü'));
@@ -1014,7 +1017,7 @@ test('Step 1 Overhaul: Multi-tier Auto Galleries, 3 Sanayi Complexes & 6 Special
     const roadsForRange = spec.axis === 'x' ? ROAD_X : ROAD_Z;
     for (const r of roadsForRange) {
       assert.ok(
-        spec.max < r || spec.min > r,
+        spec.max <= r - 9.5 || spec.min >= r + 9.5,
         `Sidewalk ped [${spec.min}..${spec.max}] along ${spec.axis} must stay inside one block without crossing road ${r}`
       );
     }
@@ -1033,3 +1036,364 @@ test('Step 1 Overhaul: Multi-tier Auto Galleries, 3 Sanayi Complexes & 6 Special
 
 
 
+
+test('Road intersection destinations do not require a driveway', () => {
+  assert.equal(getNearestRoadDrivewayPoint({ x: 120, z: 110 }), null);
+  const path = findRoadPath({ x: -120, z: -110 }, { x: 120, z: 110 });
+  assert.deepEqual(path[path.length - 1], { x: 120, z: 110 });
+});
+
+test('City GPS follows streets between access points, not diagonals through blocks', () => {
+  for (const [from, to] of [
+    [{ x: 55, z: 0 }, { x: 55, z: 110 }],
+    [{ x: 32, z: 42 }, { x: 285, z: 275 }],
+    [{ x: 0, z: -80 }, { x: 0, z: -20 }],
+  ]) {
+    const path = findRoadPath(from, to);
+    assert.deepEqual(path[0], from);
+    assert.deepEqual(path[path.length - 1], to);
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i];
+      assert.ok(a.x === b.x || a.z === b.z, 'each segment is orthogonal');
+      if (i > 1 && i < path.length - 1) {
+        assert.ok(ROAD_X.some((x) => a.x === x && b.x === x) ||
+          ROAD_Z.some((z) => a.z === z && b.z === z), 'middle segments stay on streets');
+      }
+    }
+  }
+});
+
+test('Fuel station entrances face the nearest avenue', async () => {
+  const { getRoadFacing } = await import('./details/roadFacing');
+  for (const station of FUEL_STATIONS) {
+    const { rotation, distance } = getRoadFacing(station);
+    const roadPoint = { x: station.x + Math.sin(rotation) * distance, z: station.z + Math.cos(rotation) * distance };
+    assert.ok(ROAD_X.some((x) => Math.abs(x - roadPoint.x) < 0.001) ||
+      ROAD_Z.some((z) => Math.abs(z - roadPoint.z) < 0.001));
+  }
+});
+
+test('Residential compounds do not cover fuel stations or existing shops', () => {
+  for (const site of ANTALYA_RESIDENTIAL_SITES) {
+    for (const station of FUEL_STATIONS) {
+      assert.ok(Math.abs(site.x - station.x) >= site.width / 2 + 24 ||
+        Math.abs(site.z - station.z) >= site.depth / 2 + 24, `${site.id} overlaps ${station.id}`);
+    }
+    for (const shop of ANTALYA_SHOPS) {
+      assert.ok(Math.abs(site.x - shop.x) >= site.width / 2 + 18 ||
+        Math.abs(site.z - shop.z) >= site.depth / 2 + 18, `${site.id} overlaps ${shop.id}`);
+    }
+  }
+});
+
+test('Regional routes use the correct highway junctions in both directions', () => {
+  for (const [target, entry] of [
+    [{ x: -880, z: 196 }, { x: -600, z: 220 }],
+    [{ x: 880, z: -134 }, { x: 600, z: -110 }],
+    [{ x: 24, z: -830 }, { x: 0, z: -550 }],
+  ]) {
+    for (const [from, to] of [[{ x: 0, z: 0 }, target], [target, { x: 0, z: 0 }]]) {
+      const path = findRoadPath(from, to);
+      assert.deepEqual(path[0], from);
+      assert.deepEqual(path[path.length - 1], to);
+      assert.ok(path.some((p) => p.x === entry.x && p.z === entry.z));
+      for (let i = 1; i < path.length; i++) {
+        assert.ok(path[i].x === path[i - 1].x || path[i].z === path[i - 1].z);
+      }
+    }
+  }
+  const sameRoad = findRoadPath({ x: -880, z: 220 }, { x: -980, z: 220 });
+  assert.ok(!sameRoad.some((p) => p.x === -600));
+});
+
+test('Sanayi sites remain clear of existing shops, apartments and fuel stations', () => {
+  for (const site of ANTALYA_SANAYI_COMPLEXES) {
+    for (const building of [...FUEL_STATIONS, ...ANTALYA_SHOPS, ...ANTALYA_APARTMENTS]) {
+      assert.ok(Math.abs(site.x - building.x) >= 54 || Math.abs(site.z - building.z) >= 66,
+        `${site.id} overlaps ${building.id}`);
+    }
+  }
+});
+
+test('All 19 Antalya districts have an open city area or a connected outer center', async () => {
+  const { OUTER_DISTRICTS, getOuterDistrictAt } = await import('./districts/outerDistrictsData');
+  const expected = ['Akseki', 'Aksu', 'Alanya', 'Demre', 'Döşemealtı', 'Elmalı', 'Finike',
+    'Gazipaşa', 'Gündoğmuş', 'İbradı', 'Kaş', 'Kemer', 'Kepez', 'Konyaaltı', 'Korkuteli',
+    'Kumluca', 'Manavgat', 'Muratpaşa', 'Serik'];
+  const names = new Set([...DISTRICTS.map((d) => d.name), ...OUTER_DISTRICTS.map((d) => d.name)]);
+  assert.ok(expected.every((name) => names.has(name)));
+  assert.equal(new Set(OUTER_DISTRICTS.map((d) => d.id)).size, OUTER_DISTRICTS.length);
+  for (const district of OUTER_DISTRICTS) {
+    assert.equal(getOuterDistrictAt(district.x, district.z)?.id, district.id);
+    const route = findRoadPath({ x: 0, z: 0 }, district);
+    assert.deepEqual(route[route.length - 1], { x: district.x, z: district.z });
+    assert.ok(route.every((p, i) => i === 0 || p.x === route[i - 1].x || p.z === route[i - 1].z));
+  }
+});
+
+test('Inventory transfers are capacity-aware, vehicle-specific and respect location access', async () => {
+  const { buyToBackpack, moveInventoryItem, consumeBackpackProduct, getInventory, trunkCapacity, normalizeInventory } = await import('./inventory/inventory');
+  let state = createInitialCompanyState();
+  const access = { nearVehicle: true, nearGarage: true, stopped: true };
+  assert.ok(trunkCapacity(state, 'kamyonet') > trunkCapacity(state, 'sahin'));
+  assert.ok(trunkCapacity(state, 'sahin') > trunkCapacity(state, 'moto_scooter'));
+  const purchase = buyToBackpack(state, 'water');
+  assert.equal(purchase.ok, true);
+  state = purchase.nextState;
+  assert.equal(state.money, 50000 - 12);
+  assert.equal(getInventory(state).backpack.water, 1);
+  assert.equal(moveInventoryItem(state, 'backpack', 'trunk', 'phone', 1, access).ok, false);
+  assert.equal(moveInventoryItem(state, 'backpack', 'trunk', 'water', 1, { ...access, stopped: false }).ok, false);
+  assert.equal(moveInventoryItem(state, 'backpack', 'garage', 'water', 1, { ...access, nearGarage: false }).ok, false);
+  const moved = moveInventoryItem(state, 'backpack', 'trunk', 'water', 1, access);
+  assert.equal(moved.ok, true);
+  state = moved.nextState;
+  assert.equal(getInventory(state).trunks.sahin?.water, 1);
+  const switchCar = { ...state, activeVehicleId: 'doblo' as const, ownedVehicles: [...state.ownedVehicles, 'doblo' as const] };
+  assert.equal(getInventory(switchCar).trunks.doblo?.water, undefined);
+  assert.equal(getInventory(switchCar).trunks.sahin?.water, 1);
+  state = moveInventoryItem(state, 'trunk', 'garage', 'water', 1, access).nextState;
+  state = moveInventoryItem(state, 'garage', 'backpack', 'water', 1, access).nextState;
+  const consumed = consumeBackpackProduct({ ...state, thirst: 20 }, 'water');
+  assert.equal(consumed.ok, true); assert.ok(consumed.nextState.thirst > 20);
+  assert.equal(getInventory(consumed.nextState).backpack.water, undefined);
+  assert.equal(moveInventoryItem(state, 'backpack', 'trunk', 'water', -1, access).ok, false);
+  const corrupt = normalizeInventory({ backpack: { water: -4, phone: 999 }, trunks: {}, garage: { simit: 3.5 } });
+  assert.deepEqual(corrupt.backpack, { phone: 1 }); assert.deepEqual(corrupt.garage, {});
+});
+
+test('Backpack and trunk reject purchases or transfers exceeding capacity without losing items', async () => {
+  const { buyToBackpack, moveInventoryItem, createInventory } = await import('./inventory/inventory');
+  let state = createInitialCompanyState();
+  for (let i = 0; i < 9; i++) state = buyToBackpack(state, 'water').nextState;
+  const failed = buyToBackpack(state, 'water');
+  assert.equal(failed.ok, false); assert.equal(failed.nextState, state);
+  const inv = createInventory(); inv.backpack.parcel = 3;
+  state = { ...state, inventory: inv, activeVehicleId: 'moto_scooter', ownedVehicles: ['sahin', 'moto_scooter'] };
+  const access = { nearVehicle: true, nearGarage: true, stopped: true };
+  const one = moveInventoryItem(state, 'backpack', 'trunk', 'parcel', 1, access);
+  assert.equal(one.ok, true);
+  const two = moveInventoryItem(one.nextState, 'backpack', 'trunk', 'parcel', 1, access);
+  assert.equal(two.ok, false); assert.equal(two.nextState, one.nextState);
+});
+
+test('900-degree steering targets, horn range and additional vehicles are defined', async () => {
+  const { steeringWheelTarget } = await import('./vehicles/steering');
+  const { hearsHorn } = await import('./interactions/horn');
+  assert.equal(steeringWheelTarget(-1), Math.PI * 2.5);
+  assert.equal(steeringWheelTarget(1), -Math.PI * 2.5);
+  assert.equal(steeringWheelTarget(10), -Math.PI * 2.5);
+  assert.equal(hearsHorn({ x: 0, z: 0 }, { x: 10, z: 0 }), true);
+  assert.equal(hearsHorn({ x: 0, z: 0 }, { x: 23, z: 0 }), false);
+  const initial = createInitialCompanyState();
+  assert.ok(VEHICLES.some((v) => v.id === 'hatchback'));
+  assert.ok(VEHICLES.some((v) => v.id === 'suv'));
+  assert.ok(initial.upgradesByVehicle.hatchback && initial.upgradesByVehicle.suv);
+});
+
+test('Residential sites and industrial workshops stay clear of city road surfaces', async () => {
+  const { ROAD_WIDTH } = await import('./antalyaData');
+  const halfRoad = ROAD_WIDTH / 2;
+  for (const site of ANTALYA_RESIDENTIAL_SITES) {
+    for (const x of ROAD_X) assert.ok(site.x + site.width / 2 <= x - halfRoad || site.x - site.width / 2 >= x + halfRoad, `${site.id} overlaps road x=${x}`);
+    for (const z of ROAD_Z) assert.ok(site.z + site.depth / 2 <= z - halfRoad || site.z - site.depth / 2 >= z + halfRoad, `${site.id} overlaps road z=${z}`);
+    assert.equal(site.drivewayPos.x, site.x);
+  }
+  for (const area of ANTALYA_SANAYI_COMPLEXES) {
+    // Workshop buildings extend at most 31m to either side of the complex center.
+    for (const x of ROAD_X) assert.ok(area.x + 31 <= x - halfRoad || area.x - 31 >= x + halfRoad, `${area.id} overlaps road x=${x}`);
+  }
+});
+
+test('Phone contacts validate, persist through normalization and reject duplicates', async () => {
+  const { createPhoneState, addContact, removeContact, normalizePhone } = await import('./phone/contacts');
+  const phone = createPhoneState();
+  assert.match(phone.number, /^0555\d{7}$/);
+  assert.ok(addContact(phone, 'Ada', '123').error);
+  const added = addContact(phone, ' Ada ', '0532 123 45 67');
+  assert.equal(added.error, undefined);
+  assert.equal(added.phone.contacts[0].name, 'Ada');
+  assert.equal(added.phone.contacts[0].number, '05321234567');
+  assert.ok(addContact(added.phone, 'Another', '05321234567').error);
+  assert.ok(addContact(phone, 'Myself', phone.number).error);
+  assert.deepEqual(normalizePhone(JSON.parse(JSON.stringify(added.phone)), phone), added.phone);
+  assert.equal(removeContact(added.phone, '05321234567').contacts.length, 0);
+});
+
+test('Local social posts validate images and persist likes and comments', async () => {
+  const { createSocialState, addPost, toggleLike, commentOnPost, deletePost, normalizeSocial } = await import('./phone/social');
+  const initial = createSocialState();
+  assert.ok(addPost(initial, 'https://bad.example/picture', 'Merhaba').error);
+  const image = 'data:image/png;base64,aGVsbG8=';
+  const result = addPost(initial, image, ' Merhaba Antalya ', 123);
+  assert.equal(result.error, undefined);
+  const post = result.social.posts[0]; assert.equal(post.caption, 'Merhaba Antalya');
+  let state = toggleLike(result.social, post.id); assert.equal(state.posts[0].likes, 1);
+  state = commentOnPost(state, post.id, ' Güzel '); assert.deepEqual(state.posts[0].comments, ['Güzel']);
+  assert.deepEqual(normalizeSocial(JSON.parse(JSON.stringify(state))), state);
+  state = toggleLike(state, post.id); assert.equal(state.posts[0].likes, 0);
+  assert.equal(deletePost(state, post.id).posts.length, 0);
+  assert.deepEqual(normalizeSocial({ posts: [{ ...post, image: 'https://unsafe' }] }).posts, []);
+});
+
+test('Pedestrian density expands only within the existing safe routes', async () => {
+  const { distributeSidewalkPedestrians } = await import('./details/cityDetailsBuilder');
+  const walkers = distributeSidewalkPedestrians(CITY_SIDEWALK_PEDESTRIAN_SPECS);
+  assert.equal(walkers.length, CITY_SIDEWALK_PEDESTRIAN_SPECS.length * 2);
+  for (const walker of walkers) {
+    assert.ok(walker.pos > walker.min && walker.pos < walker.max);
+    assert.equal(walker.targetShopIndex, undefined);
+  }
+});
+
+test('Swept accident detection catches crossings and ignores near misses', async () => {
+  const { sweptDistance } = await import('./interactions/accidents');
+  assert.equal(sweptDistance({ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 5, z: 1 }), 1);
+  assert.equal(sweptDistance({ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 3, z: 4 }), 5);
+  assert.equal(sweptDistance({ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 15, z: 0 }), 5);
+});
+
+test('Accident consequences and care are persistent and avoid negative balances', async () => {
+  const { applyAccident, requestEmergencyCare, normalizeInjuryState } = await import('./interactions/accidents');
+  const initial = createInitialCompanyState();
+  assert.equal(applyAccident(initial, { type: 'player', speedKmh: 0 }), initial);
+  const hit = applyAccident(initial, { type: 'player', speedKmh: 40 });
+  assert.equal(hit.injury.health, 68); assert.equal(hit.injury.trafficInjuries, 1);
+  const accident = applyAccident({ ...hit, money: 100 }, { type: 'pedestrian', speedKmh: 40 });
+  assert.equal(accident.money, 0); assert.equal(accident.totalFinesPaid, 100);
+  assert.equal(accident.injury.pedestrianIncidents, 1);
+  assert.ok(requestEmergencyCare(accident, true).error);
+  assert.ok(requestEmergencyCare(hit, false).error);
+  const care = requestEmergencyCare(hit, true); assert.equal(care.state.injury.health, 100);
+  assert.equal(care.state.money, hit.money - 400); assert.equal(care.state.injury.medicalVisits, 1);
+  assert.ok(requestEmergencyCare(care.state, true).error);
+  assert.deepEqual(normalizeInjuryState(JSON.parse(JSON.stringify(care.state.injury))), care.state.injury);
+  assert.equal(normalizeInjuryState({ health: NaN }).health, 100);
+});
+
+test('Hospital access point and driveway remain within the city block and clear of roadside furniture', async () => {
+  const { HOSPITAL, isHospitalDriveway } = await import('./buildings/hospital');
+  assert.equal(isHospitalDriveway(HOSPITAL.x, -8.2), true);
+  assert.equal(isHospitalDriveway(HOSPITAL.x + 20, -8.2), false);
+  assert.equal(HOSPITAL.entranceX, HOSPITAL.x);
+  const route = findRoadPath({ x: 0, z: 0 }, { x: HOSPITAL.entranceX, z: HOSPITAL.entranceZ });
+  assert.ok(route.length > 2);
+  assert.deepEqual(route.at(-1), { x: HOSPITAL.entranceX, z: HOSPITAL.entranceZ });
+});
+
+test('Ruhsatlı silah, GBT araması ve çanta kapasitesi işlemleri', async () => {
+  const { issuePermit, acquireWeapon, performPoliceCheck } = await import('./interactions/security');
+  let state = createInitialCompanyState();
+  assert.equal(issuePermit(state, false).ok, false);
+  assert.equal(acquireWeapon(state, 'station', true).ok, false);
+  const permit = issuePermit(state, true); assert.ok(permit.ok); state = permit.state;
+  assert.equal(state.security.permit, true); assert.equal(state.inventory?.backpack.license, 1);
+  const gun = acquireWeapon(state, 'station', true); assert.ok(gun.ok); state = gun.state;
+  assert.equal(state.security.weaponRegistered, true);
+  const check = performPoliceCheck(state).state;
+  assert.equal(check.security.checks, 1); assert.equal(check.security.searches, 1);
+  assert.equal(check.security.offenses, 0); assert.equal(check.inventory?.backpack.weapon, 1);
+  assert.equal(check.money, state.money);
+  assert.equal(acquireWeapon(check, 'dealer', true).ok, false);
+  const full = { ...createInitialCompanyState(), inventory: { backpack: {phone: 1, water: 10}, garage: {}, trunks: {} } };
+  assert.equal(issuePermit(full, true).ok, false);
+});
+
+test('Yasaklı madde ve kayıt dışı silah arama, el koyma, ceza ve kayıt üretir', async () => {
+  const { acquireWeapon, buyContraband, sellContraband, consumeContraband, performPoliceCheck, issuePermit, normalizeSecurity, payOutstandingFines } = await import('./interactions/security');
+  let state = createInitialCompanyState();
+  assert.equal(buyContraband(state, false).ok, false);
+  state = acquireWeapon(state, 'dealer', true).state;
+  state = buyContraband(state, true).state;
+  assert.equal(state.security.weaponRegistered, false);
+  assert.equal(issuePermit(state, true).ok, false);
+  const consumed = consumeContraband(state); assert.ok(consumed.ok); assert.equal(consumed.state.injury.health, 70);
+  const sold = sellContraband(state, true); assert.ok(sold.ok); assert.equal(sold.state.money, state.money + 1200);
+  const searched = performPoliceCheck(state).state;
+  assert.equal(searched.security.checks, 1); assert.equal(searched.security.searches, 1); assert.equal(searched.security.offenses, 1);
+  assert.equal(searched.money, state.money - 7000);
+  assert.equal(searched.inventory?.backpack.weapon, undefined); assert.equal(searched.inventory?.backpack.contraband, undefined);
+  assert.equal(issuePermit(searched, true).ok, false);
+  assert.deepEqual(normalizeSecurity(JSON.parse(JSON.stringify(searched.security))), searched.security);
+  const poor = performPoliceCheck({ ...state, money: 100 }).state; assert.equal(poor.money, 0); assert.equal(poor.totalFinesPaid, 100); assert.equal(poor.security.unpaidFines, 6900);
+  assert.equal(payOutstandingFines({ ...poor, money: 5000 }, false).ok, false);
+  const payment = payOutstandingFines({ ...poor, money: 5000 }, true); assert.ok(payment.ok);
+  assert.equal(payment.state.security.unpaidFines, 1900); assert.equal(payment.state.totalFinesPaid, 5100);
+});
+
+test('Polis çanta dışındaki eşyaları üst aramasında almaz', async () => {
+  const { acquireWeapon, performPoliceCheck } = await import('./interactions/security');
+  const { moveInventoryItem } = await import('./inventory/inventory');
+  let state = acquireWeapon(createInitialCompanyState(), 'dealer', true).state;
+  const moved = moveInventoryItem(state, 'backpack', 'trunk', 'weapon', 1, { nearVehicle: true, nearGarage: false, stopped: true });
+  assert.equal(moved.ok, true); state = moved.nextState;
+  const check = performPoliceCheck(state).state;
+  assert.equal(check.security.searches, 0); assert.equal(check.inventory?.trunks.sahin?.weapon, 1);
+});
+
+test('Map projections keep equal world scale, do not clamp distant coordinates, and pin only off-screen markers', async () => {
+  const { mapProjection, CITY_MAP_BOUNDS, REGIONAL_MAP_BOUNDS, inMapBounds, edgePin } = await import('./map/projection');
+  const city = mapProjection(CITY_MAP_BOUNDS, 720, 520, 20);
+  assert.ok(Math.abs(city.x(100) - city.x(0) - (city.z(100) - city.z(0))) < 1e-9);
+  assert.ok(city.x(-2100) < 0); // no fake point pinned to the edge of the city
+  assert.equal(inMapBounds({x: -2100, z: 220}, CITY_MAP_BOUNDS), false);
+  const region = mapProjection(REGIONAL_MAP_BOUNDS, 720, 390, 16);
+  assert.ok(region.x(-2100) > 0 && region.x(-2100) < 720);
+  assert.ok(Math.abs(region.x(100) - region.x(0) - (region.z(100) - region.z(0))) < 1e-9);
+  const pin = edgePin(700, 70, 70, 70, 60); assert.deepEqual(pin, { x: 130, z: 70 });
+  assert.deepEqual(edgePin(75, 80, 70, 70, 60), { x: 75, z: 80 });
+});
+
+test('GPS distance follows the remaining route instead of straight-line distance', async () => {
+  const { remainingRouteDistance } = await import('./navigation/routeDistance');
+  const route = [{x:0,z:0},{x:100,z:0},{x:100,z:100}];
+  assert.equal(remainingRouteDistance({x:0,z:0},route), 200);
+  assert.equal(remainingRouteDistance({x:50,z:0},route), 150);
+  assert.equal(remainingRouteDistance({x:50,z:10},route), 160);
+  assert.equal(remainingRouteDistance({x:100,z:100},route), 0);
+  assert.equal(remainingRouteDistance({x:0,z:0},[]), 0);
+});
+
+test('Yeraltı iş döngüsü teminat, gece primi ve rütbe ile kalıcı şekilde işler', async () => {
+  const { acceptUndergroundJob, finishUndergroundJob, undergroundRank, UNDERGROUND_STOPS, normalizeUnderground } = await import('./jobs/underground');
+  let state = createInitialCompanyState();
+  assert.equal(acceptUndergroundJob(state, false).ok, false);
+  let start = acceptUndergroundJob(state, true); assert.equal(start.ok, true);
+  assert.equal(start.state.money, state.money - 500); assert.equal(start.state.inventory?.backpack.jobParcel, 1);
+  assert.equal(acceptUndergroundJob(start.state, true).ok, false);
+  assert.equal(finishUndergroundJob(start.state, UNDERGROUND_STOPS[0], false).ok, false);
+  assert.equal(finishUndergroundJob(start.state, {x:0,z:0}, true).ok, false);
+  const completed = finishUndergroundJob(start.state, UNDERGROUND_STOPS[0], true);
+  assert.equal(completed.ok, true); assert.equal(completed.state.money, state.money + 1400);
+  assert.equal(completed.state.underground.reputation, 20); assert.equal(undergroundRank(20),'Gözcü');
+  assert.equal(completed.state.inventory?.backpack.jobParcel, undefined);
+  assert.equal(finishUndergroundJob(completed.state, UNDERGROUND_STOPS[0], true).ok, false);
+  state = { ...completed.state, gameClockMinutes: 21 * 60 };
+  start = acceptUndergroundJob(state,true); assert.equal(start.state.underground.active?.reward,1820);
+  assert.deepEqual(normalizeUnderground(JSON.parse(JSON.stringify(start.state.underground))), start.state.underground);
+  assert.equal(undergroundRank(200),'Baron');
+});
+
+test('Yeraltı paketine el konması ve süre aşımı teminatı ve itibarı kaybettirir', async () => {
+  const { acceptUndergroundJob, tickUnderground, failUndergroundJob } = await import('./jobs/underground');
+  const { performPoliceCheck } = await import('./interactions/security');
+  let state: import("./types").CompanyState = { ...createInitialCompanyState(), underground: { reputation: 40, completed: 2, failed: 0, active: null } };
+  state = acceptUndergroundJob(state,true).state;
+  const seized = performPoliceCheck(state).state;
+  assert.equal(seized.underground.active, null); assert.equal(seized.underground.reputation, 25);
+  assert.equal(seized.underground.failed, 1); assert.equal(seized.inventory?.backpack.jobParcel, undefined);
+  assert.equal(seized.security.offenses, 1); assert.equal(seized.totalFinesPaid, 2000);
+  const finalTick = { ...state, underground: { ...state.underground, active: { ...state.underground.active!, remainingSeconds: 1 } } };
+  const expired = tickUnderground(finalTick); assert.equal(expired.underground.failed,1); assert.equal(expired.inventory?.backpack.jobParcel,undefined);
+  assert.equal(failUndergroundJob(expired),expired);
+});
+
+test('Kurgu yayın takipçi ve oyun parası üretir; yüklemede yeniden başlamaz', async () => {
+  const {createSocialState, toggleLive, tickLive, normalizeSocial} = await import('./phone/social');
+  let social = toggleLive(createSocialState());
+  let income = 0;
+  for (let i=0; i<10; i++) { const next = tickLive(social); social = next.social; income += next.income; }
+  assert.equal(income,5); assert.equal(social.followers,2); assert.equal(social.liveEarnings,5); assert.equal(social.liveComments.length,1);
+  const loaded = normalizeSocial(JSON.parse(JSON.stringify(social)));
+  assert.equal(loaded.live,false); assert.equal(loaded.followers,2); assert.equal(tickLive(loaded).income,0);
+});

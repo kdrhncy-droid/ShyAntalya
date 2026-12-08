@@ -1,7 +1,16 @@
+import type { UndergroundAction } from './phone/UndergroundPanel';
+import { SecurityPanel, type SecurityAction } from './phone/SecurityPanel';
+import { HealthPanel } from './phone/HealthPanel';
+import { SocialPanel } from './phone/SocialPanel';
+import { CameraPanel } from './phone/CameraPanel';
+import { ContactsPanel } from './phone/ContactsPanel';
+import { InventoryPanel } from './inventory/InventoryPanel';
+import type { InventoryAccess, InventoryContainer, InventoryItemId } from '../game/inventory/inventory';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Banknote,
+  Backpack,
   Battery,
   BatteryCharging,
   Bike,
@@ -9,6 +18,9 @@ import {
   Briefcase,
   Building2,
   Car,
+  Camera,
+  Images,
+  HeartPulse,
   Check,
   Flag,
   Fuel,
@@ -68,6 +80,7 @@ import {
   Vec2,
   VehicleId,
   VehicleSubTab,
+  HeldItemId,
 } from '../game/types';
 
 interface CourierTabletProps {
@@ -100,6 +113,23 @@ interface CourierTabletProps {
   onNavigateToRealEstate: () => void;
   onNavigateToApartment: (apt: ApartmentListing) => void;
   onRentApartment: (aptId: string) => void;
+  nearPoliceStation: boolean;
+  nearDealer: boolean;
+  onSecurityAction: (action: SecurityAction) => void;
+  onUndergroundAction: (action: UndergroundAction) => void;
+  onNavigateSecurity: (destination: 'station' | 'dealer') => void;
+  onEmergencyCare: () => void;
+  onNavigateHospital: () => void;
+  onPublishPhoto: (image: string, caption: string) => string | undefined;
+  onLikePhoto: (id: string) => void;
+  onCommentPhoto: (id: string, text: string) => void;
+  onToggleLive: () => void;
+  onDeletePhoto: (id: string) => void;
+  onAddContact: (name: string, number: string) => string | undefined;
+  onRemoveContact: (id: string) => void;
+  inventoryAccess: InventoryAccess;
+  onMoveInventory: (from: InventoryContainer, to: InventoryContainer, item: InventoryItemId) => void;
+  onConsumeInventory: (item: HeldItemId) => void;
 }
 
 const UPGRADE_ORDER: UpgradeKey[] = ['engine', 'suspension', 'cargo', 'fuelTank'];
@@ -114,6 +144,12 @@ const TAB_TITLES: Record<TabletTab, string> = {
   housing: 'Emlak / Evim',
   missions: 'Görevler',
   bank: 'Banka',
+  inventory: 'Envanter',
+  contacts: 'Rehber',
+  camera: 'Kamera',
+  social: 'Antalya Akış',
+  health: 'Sağlık',
+  security: 'Asayiş',
 };
 
 export const CourierTablet: React.FC<CourierTabletProps> = ({
@@ -146,7 +182,16 @@ export const CourierTablet: React.FC<CourierTabletProps> = ({
   onNavigateToRealEstate,
   onNavigateToApartment,
   onRentApartment,
+  nearPoliceStation, nearDealer, onSecurityAction, onNavigateSecurity, onUndergroundAction,
+  onEmergencyCare, onNavigateHospital,
+  onPublishPhoto, onLikePhoto, onCommentPhoto, onDeletePhoto, onToggleLive,
+  onAddContact,
+  onRemoveContact,
+  inventoryAccess,
+  onMoveInventory,
+  onConsumeInventory,
 }) => {
+  const [photoDraft, setPhotoDraft] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<JobSortMode>('best');
   const [selectedJobId, setSelectedJobId] = useState<string>(jobOffers[0]?.id ?? '');
   const [vehicleSubTab, setVehicleSubTab] = useState<VehicleSubTab>('upgrade');
@@ -303,6 +348,15 @@ export const CourierTablet: React.FC<CourierTabletProps> = ({
       bg: 'from-slate-600 to-slate-800 text-white',
       icon: isMoto ? <Bike className="w-6 h-6 text-[#FACC15]" /> : <Car className="w-6 h-6 text-[#FACC15]" />,
       onClick: () => handleOpenApp('vehicle'),
+    },
+    { id: 'security', label: 'Asayiş', bg: 'from-sky-700 to-blue-900 text-white', icon: <Shield className="w-6 h-6" />, onClick: () => handleOpenApp('security') },
+    { id: 'health', label: 'Sağlık', bg: 'from-rose-500 to-red-700 text-white', icon: <HeartPulse className="w-6 h-6" />, onClick: () => handleOpenApp('health') },
+    { id: 'social', label: 'Akış', bg: 'from-fuchsia-500 to-pink-700 text-white', icon: <Images className="w-6 h-6" />, onClick: () => handleOpenApp('social') },
+    { id: 'camera', label: 'Kamera', bg: 'from-violet-500 to-slate-800 text-white', icon: <Camera className="w-6 h-6" />, onClick: () => handleOpenApp('camera') },
+    { id: 'contacts', label: 'Rehber', bg: 'from-blue-500 to-indigo-700 text-white', icon: <Users className="w-6 h-6" />, onClick: () => handleOpenApp('contacts') },
+    {
+      id: 'inventory', label: 'Çanta', bg: 'from-emerald-600 to-teal-800 text-white',
+      icon: <Backpack className="w-6 h-6" />, onClick: () => handleOpenApp('inventory'),
     },
     {
       id: 'company',
@@ -1148,6 +1202,13 @@ export const CourierTablet: React.FC<CourierTabletProps> = ({
                 )}
               </>
             )}
+
+            {activeTab === 'security' && <SecurityPanel company={company} nearStation={nearPoliceStation} nearDealer={nearDealer} onAction={onSecurityAction} onNavigate={onNavigateSecurity} onUnderground={onUndergroundAction} />}
+            {activeTab === 'health' && <HealthPanel injury={company.injury} onCare={onEmergencyCare} onNavigate={onNavigateHospital} />}
+            {activeTab === 'camera' && <CameraPanel onShare={image => { setPhotoDraft(image); onTabChange('social'); }} />}
+            {activeTab === 'social' && <SocialPanel social={company.social} draft={photoDraft} onPublish={caption => { if (!photoDraft) return 'Fotoğraf seç.'; const error = onPublishPhoto(photoDraft, caption); if (!error) setPhotoDraft(null); return error; }} onLike={onLikePhoto} onComment={onCommentPhoto} onDelete={onDeletePhoto} onCamera={() => onTabChange('camera')} onToggleLive={onToggleLive} />}
+            {activeTab === 'contacts' && <ContactsPanel phone={company.phone} onAdd={onAddContact} onRemove={onRemoveContact} />}
+            {activeTab === 'inventory' && <InventoryPanel company={company} access={inventoryAccess} activeDelivery={activeDelivery} onMove={onMoveInventory} onConsume={onConsumeInventory} />}
 
             {/* ŞİRKET APP */}
             {activeTab === 'company' && (

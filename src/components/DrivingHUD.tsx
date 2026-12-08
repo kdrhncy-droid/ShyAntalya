@@ -294,7 +294,7 @@ export const DrivingHUD: React.FC<DrivingHUDProps> = ({
                     İşsiz · Serbest Sürüş
                   </div>
                   <div className="text-[11px] sm:text-xs text-slate-300 truncate">
-                    {districtInfo.name} · {telemetry.currentStreet}
+                    {telemetry.districtName ?? districtInfo.name} · {telemetry.currentStreet}
                   </div>
                 </div>
                 <button
@@ -316,7 +316,7 @@ export const DrivingHUD: React.FC<DrivingHUDProps> = ({
                     {CAREER_JOBS.find((c) => c.id === activeCareer)?.companyTitle ?? 'Aktif sipariş yok'}
                   </div>
                   <div className="text-[11px] sm:text-xs text-slate-300 truncate">
-                    {districtInfo.name} · {telemetry.currentStreet}
+                    {telemetry.districtName ?? districtInfo.name} · {telemetry.currentStreet}
                   </div>
                 </div>
                 <button
@@ -568,7 +568,7 @@ export const DrivingHUD: React.FC<DrivingHUDProps> = ({
                 distanceLabel={
                   activeTarget || branchWaypoint
                     ? formatDistance(telemetry.distanceToTargetM)
-                    : districtInfo.name
+                    : (telemetry.districtName ?? districtInfo.name)
                 }
                 fullView={minimapFullView}
                 rentedApartmentId={rentedApartmentId}

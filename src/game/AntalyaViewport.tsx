@@ -1,3 +1,11 @@
+import { remainingRouteDistance } from './navigation/routeDistance';
+import { POLICE_EVENT, POLICE_PATROLS } from './interactions/security';
+import { ACCIDENT_EVENT, sweptDistance } from './interactions/accidents';
+import { PhoneCameraFeed, PHONE_CAMERA_EVENT, type PhoneCameraRequest } from './phone/camera';
+import { RearViewMirrors } from './vehicles/rearViewMirrors';
+import { HORN_EVENT, hearsHorn, requestHorn } from './interactions/horn';
+import { steeringWheelTarget } from './vehicles/steering';
+import { getOuterDistrictAt } from './districts/outerDistrictsData';
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -23,7 +31,7 @@ import {
   ANTALYA_AUTO_GALLERIES,
   ANTALYA_SANAYI_COMPLEXES,
 } from './buildings/buildingsData';
-import { CITY_SIDEWALK_PEDESTRIAN_SPECS } from './details/cityDetailsBuilder';
+import { CITY_SIDEWALK_PEDESTRIAN_SPECS, distributeSidewalkPedestrians } from './details/cityDetailsBuilder';
 import { soundEngine } from './audio';
 import {
   buildAntalyaWorld,
@@ -156,6 +164,9 @@ interface TrafficAgent {
   baseSpeed: number;
   currentSpeed: number;
   isCompanyVan: boolean;
+  hornTimer: number;
+  previousX: number;
+  previousZ: number;
 }
 
 interface PedestrianAgent {
@@ -174,6 +185,10 @@ interface PedestrianAgent {
   worldZ: number;
   browseTimer: number;
   shopCooldown: number;
+  hornTimer: number;
+  hornX: number;
+  hornZ: number;
+  fallTimer: number;
 }
 
 // Reusable scratch math objects (Zero GC inside render loop)
@@ -461,6 +476,12 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
       pmremGenerator.dispose();
     }
 
+    const rearViewMirrors = new RearViewMirrors();
+    const phoneCamera = new PhoneCameraFeed();
+    let phoneCameraRequest: PhoneCameraRequest | null = null;
+    const onPhoneCamera = (event: Event) => { phoneCameraRequest = (event as CustomEvent<PhoneCameraRequest | null>).detail; };
+    window.addEventListener(PHONE_CAMERA_EVENT, onPhoneCamera);
+
     const camera = new THREE.PerspectiveCamera(
       56,
       (container.clientWidth || window.innerWidth) /
@@ -576,6 +597,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
       brakeSmooth: 0,
       reverseHoldSec: 0,
       steerAngle: 0,
+      steeringWheelAngle: 0,
       wheelSpin: 0,
       bodyRoll: 0,
       bodyPitch: 0,
@@ -587,6 +609,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
       activeGear: 0 as GearValue,
       prevActiveGear: 0 as GearValue,
       gearShiftAnimTimer: 0,
+      gearSoundCooldown: 0,
       phoneHoldBlend: 0,
       headlightsOn: propsRef.current.settings.timePreset === 'night',
       headlightsUserTouched: false,
@@ -602,6 +625,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
     };
     playerRig.group.position.set(carState.x, 0, carState.z);
     playerRig.group.rotation.y = carState.heading;
+    rearViewMirrors.attach(playerRig.cockpit.group);
     scene.add(playerRig.group);
 
     // Build On-Foot Courier Character
@@ -618,6 +642,10 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
       stepDistAccum: 0,
       isSprinting: false,
       phoneHoldBlend: 0,
+      fallTimer: 0,
+      accidentCooldown: 0,
+      policeWait: 0,
+      policeCooldown: 0,
     };
 
     const doorAnim = {
@@ -702,22 +730,19 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
         baseSpeed: sp.speed,
         currentSpeed: sp.speed,
         isCompanyVan: Boolean(sp.companyVan),
+        hornTimer: 0,
+        previousX: mesh.position.x,
+        previousZ: mesh.position.z,
       });
     });
 
-    // 60 Diverse Walking Antalya Pedestrians & Realistic AI Market Shoppers (100% strictly on sidewalks, zero road-centerline walking!)
+    // Pedestrians use sidewalk-safe routes; shop detours remain disabled.
     const pedShirts = ['#EF4444', '#0EA5E9', '#10B981', '#F59E0B', '#F8FAFC', '#8B5CF6', '#EC4899', '#14B8A6'];
     const pedPants = ['#1E293B', '#334155', '#1E3A8A', '#475569'];
     const pedSkins = ['#E8B892', '#D9A077', '#F2CBA5'];
     const pedHairs = ['#1F2937', '#451A03', '#78350F', '#111827'];
-    const pedSpecs = CITY_SIDEWALK_PEDESTRIAN_SPECS.map((sp, idx) => ({
-      axis: sp.axis,
-      fixed: sp.fixed,
-      min: sp.min,
-      max: sp.max,
-      pos: Math.round((sp.min + sp.max) * 0.5 + ((idx % 3) - 1) * 10),
-      targetShopIndex: idx < 9 ? idx : undefined,
-    }));
+    // Two independently animated pedestrians per road-safe route.
+    const pedSpecs = distributeSidewalkPedestrians(CITY_SIDEWALK_PEDESTRIAN_SPECS);
     const appearances: PedestrianAppearance[] = [
       { hasCap: true, capColor: '#2563EB', hasGlasses: true, bagColor: '#DC2626' },
       { hasHijab: true, hijabColor: '#F8FAFC', bagColor: '#16A34A' },
@@ -763,7 +788,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
         minPos: ps.min,
         maxPos: ps.max,
         dir,
-        speed: 1.45 + (i % 4) * 0.2,
+        speed: ps.speed,
         walkPhase: i * 1.1,
         mode: 'stroll',
         targetShopIndex: ps.targetShopIndex ?? null,
@@ -771,6 +796,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
         worldZ,
         browseTimer: 0,
         shopCooldown: 6 + (i % 5) * 4,
+        hornTimer: 0, hornX: 0, hornZ: 0, fallTimer: 0,
       };
     });
 
@@ -928,7 +954,8 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
       if (nextG !== carState.manualGear) {
         carState.manualGear = nextG;
         carState.gearShiftAnimTimer = 0.55;
-        soundEngine.playGearShift();
+        soundEngine.playGearShift(delta > 0 ? 'up' : 'down');
+        carState.gearSoundCooldown = 0.4;
       }
     };
 
@@ -1089,7 +1116,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
         if (footState.active) {
           propsRef.current.onConsumeHeldItem();
         } else {
-          soundEngine.playHorn();
+          if (!e.repeat) requestHorn();
         }
       }
       if (code === 'KeyM' && propsRef.current.screenState === 'playing' && !modalBlocked) {
@@ -1104,6 +1131,26 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
     };
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
     const clearKeys = () => keys.clear();
+    let lastHornAt = -Infinity;
+    const onHorn = () => {
+      const p = propsRef.current;
+      if (p.screenState !== 'playing' || footState.active || p.tabletOpen || p.settingsOpen ||
+          p.shopModalOpen || p.realEstateModalOpen || p.showroomModalOpen || p.sanayiModalOpen || p.mallModalOpen || p.phase3ModalOpen) return;
+      const now = performance.now();
+      if (now - lastHornAt < 300) return;
+      lastHornAt = now;
+      soundEngine.playHorn();
+      const source = { x: carState.x, z: carState.z };
+      for (const ped of pedestrians) {
+        if (hearsHorn(source, { x: ped.worldX, z: ped.worldZ })) {
+          ped.hornTimer = 2.2; ped.hornX = source.x; ped.hornZ = source.z;
+        }
+      }
+      for (const ag of trafficAgents) {
+        if (ag.mesh.visible && hearsHorn(source, ag.mesh.position, 20)) ag.hornTimer = 1.5;
+      }
+    };
+    window.addEventListener(HORN_EVENT, onHorn);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearKeys);
@@ -1163,6 +1210,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
         carState.brakeSmooth = 0;
         carState.reverseHoldSec = 0;
         carState.steerAngle = 0;
+        carState.steeringWheelAngle = 0;
         carState.manualGear = 1;
         carState.povTargetYaw = 0;
         carState.povTargetPitch = 0;
@@ -1346,6 +1394,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
       currentTintHex = wantTint;
       currentPlateText = wantPlate;
       playerRig = buildPlayerVehicle(wanted, wantPaint, wantRim, wantTint, wantPlate);
+      rearViewMirrors.attach(playerRig.cockpit.group);
       playerRig.group.position.set(carState.x, 0, carState.z);
       playerRig.group.rotation.y = carState.heading;
       scene.add(playerRig.group);
@@ -1482,12 +1531,12 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
     function resolveBuildingCollisions(x: number, z: number, radius: number, isVehicle: boolean) {
       // Allow seamless driving & walking along the 3 intercity highway extensions (D400 Kemer, D400 Serik, D650 Burdur)
       let activeBounds: { minX: number; maxX: number; minZ: number; maxZ: number } = CITY_BOUNDS;
-      if (x < CITY_BOUNDS.minX && z >= 186 && z <= 248) {
-        activeBounds = { minX: -1175, maxX: CITY_BOUNDS.maxX, minZ: 188, maxZ: 245 };
-      } else if (x > CITY_BOUNDS.maxX && z >= -142 && z <= -82) {
-        activeBounds = { minX: CITY_BOUNDS.minX, maxX: 1175, minZ: -138, maxZ: -86 };
-      } else if (z < CITY_BOUNDS.minZ && x >= -32 && x <= 38) {
-        activeBounds = { minX: -26, maxX: 34, minZ: -1075, maxZ: CITY_BOUNDS.maxZ };
+      if (x < CITY_BOUNDS.minX && z >= 180 && z <= 260) {
+        activeBounds = { minX: -2450, maxX: CITY_BOUNDS.maxX, minZ: 182, maxZ: 258 };
+      } else if (x > CITY_BOUNDS.maxX && z >= -150 && z <= -66) {
+        activeBounds = { minX: CITY_BOUNDS.minX, maxX: 2450, minZ: -148, maxZ: -68 };
+      } else if (z < CITY_BOUNDS.minZ && x >= -45 && x <= 55) {
+        activeBounds = { minX: -43, maxX: 53, minZ: -2250, maxZ: CITY_BOUNDS.maxZ };
       }
       return resolveCollidersList(x, z, radius, activeBounds, world.colliders, isVehicle, currentLockedIds);
     }
@@ -1593,7 +1642,10 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
             }
           }
 
-          const targetSpd = mustStop ? 0 : ag.baseSpeed;
+          ag.previousX = ag.mesh.position.x;
+          ag.previousZ = ag.mesh.position.z;
+          ag.hornTimer = Math.max(0, ag.hornTimer - dt);
+          const targetSpd = mustStop ? 0 : ag.baseSpeed * (ag.hornTimer > 0 ? 0.45 : 1);
           ag.currentSpeed = THREE.MathUtils.damp(ag.currentSpeed, targetSpd, mustStop ? 7.5 : 3.2, dt);
           ag.pos += ag.dir * ag.currentSpeed * dt;
           const wrapLimit = ag.axis === 'x' ? 612 : 562;
@@ -1606,6 +1658,20 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
         // Update Antalya Pedestrians & Realistic Multi-Stage AI Market Shoppers (Zero door ping-pong!)
         for (const ped of pedestrians) {
           if (ped.shopCooldown > 0) ped.shopCooldown -= dt;
+          if (ped.fallTimer > 0) {
+            ped.fallTimer = Math.max(0, ped.fallTimer - dt);
+            const fallAngle = ped.fallTimer > 1 ? -Math.PI / 2 : 0;
+            ped.rig.group.rotation.z = THREE.MathUtils.damp(ped.rig.group.rotation.z, fallAngle, 5, dt);
+            continue;
+          }
+          ped.rig.group.rotation.z = THREE.MathUtils.damp(ped.rig.group.rotation.z, 0, 5, dt);
+          if (ped.hornTimer > 0 && ped.mode === 'stroll') {
+            ped.hornTimer = Math.max(0, ped.hornTimer - dt);
+            ped.rig.group.rotation.y = Math.atan2(-(ped.hornX - ped.worldX), -(ped.hornZ - ped.worldZ));
+            ped.rig.leftLeg.rotation.x = 0; ped.rig.rightLeg.rotation.x = 0;
+            ped.rig.leftArm.rotation.x = 0; ped.rig.rightArm.rotation.x = -0.2;
+            continue;
+          }
 
           if (ped.mode === 'stroll') {
             ped.pos += ped.dir * ped.speed * dt;
@@ -2014,10 +2080,35 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
             camera.updateProjectionMatrix();
           }
           soundEngine.stopEngine();
-          const moveForward = canControl
+          footState.policeCooldown = Math.max(0, footState.policeCooldown - dt);
+          const nearOfficer = POLICE_PATROLS.some(officer => Math.hypot(footState.x - officer.x, footState.z - officer.z) < 4);
+          if (canControl && nearOfficer && footState.policeCooldown <= 0) {
+            footState.policeWait += dt;
+            if (footState.policeWait >= 3) {
+              footState.policeWait = 0; footState.policeCooldown = 90;
+              window.dispatchEvent(new Event(POLICE_EVENT));
+            }
+          } else footState.policeWait = 0;
+          footState.accidentCooldown = Math.max(0, footState.accidentCooldown - dt);
+          footState.fallTimer = Math.max(0, footState.fallTimer - dt);
+          if (canControl && footState.accidentCooldown <= 0) {
+            for (const ag of trafficAgents) {
+              if (!ag.mesh.visible || ag.currentSpeed < 2.3) continue;
+              // Ignore wraparound jumps; they are not physical motion across the map.
+              if (Math.hypot(ag.mesh.position.x - ag.previousX, ag.mesh.position.z - ag.previousZ) > 10) continue;
+              if (sweptDistance({x: ag.previousX, z: ag.previousZ}, {x: ag.mesh.position.x, z: ag.mesh.position.z}, footState) < 1.55) {
+                footState.fallTimer = 3;
+                footState.accidentCooldown = 6;
+                window.dispatchEvent(new CustomEvent(ACCIDENT_EVENT, { detail: { type: 'player', speedKmh: ag.currentSpeed * 3.6 } }));
+                soundEngine.playBump();
+                break;
+              }
+            }
+          }
+          const moveForward = canControl && footState.fallTimer <= 0
             ? THREE.MathUtils.clamp((keyFwd - keyBack) + (touch.throttle - touch.brake) + (touch.moveY ?? 0), -1, 1)
             : 0;
-          const turnInput = canControl
+          const turnInput = canControl && footState.fallTimer <= 0
             ? THREE.MathUtils.clamp((keyRight - keyLeft) + touch.steer + (touch.moveX ?? 0), -1, 1)
             : 0;
           const wantSprint =
@@ -2098,6 +2189,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
           const bobY = movedDist > 0.005 ? Math.abs(Math.sin(footState.walkPhase)) * (wantSprint ? 0.08 : 0.04) : 0;
           courierRig.group.position.set(footState.x, bobY, footState.z);
           courierRig.group.rotation.y = footState.heading;
+          courierRig.group.rotation.z = THREE.MathUtils.damp(courierRig.group.rotation.z, footState.fallTimer > 0.5 ? -Math.PI / 2 : 0, 6, dt);
           courierRig.group.rotation.x = THREE.MathUtils.damp(
             courierRig.group.rotation.x,
             wantSprint ? -0.1 : 0,
@@ -2188,11 +2280,14 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
             curSettings.transmissionMode === 'manual'
               ? carState.manualGear
               : computeAutoGear(carState.speed);
+          carState.gearSoundCooldown = Math.max(0, carState.gearSoundCooldown - dt);
           if (nextActiveGear !== carState.prevActiveGear) {
+            const previousGear = carState.prevActiveGear;
             carState.prevActiveGear = nextActiveGear;
             carState.gearShiftAnimTimer = 0.52;
-            if (curSettings.transmissionMode === 'auto') {
-              soundEngine.playGearShift();
+            if (curSettings.transmissionMode === 'auto' && carState.gearSoundCooldown <= 0 && previousGear > 0 && nextActiveGear > 0) {
+              soundEngine.playGearShift(nextActiveGear > previousGear ? 'up' : 'down');
+              carState.gearSoundCooldown = 0.4;
             }
           }
           carState.activeGear = nextActiveGear;
@@ -2207,6 +2302,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
             curSettings.steeringSensitivity
           );
           carState.steerAngle = THREE.MathUtils.damp(carState.steerAngle, targetSteer, 12, dt);
+          carState.steeringWheelAngle = THREE.MathUtils.damp(carState.steeringWheelAngle, steeringWheelTarget(steerRaw), 4.5, dt);
           const speedFactor = Math.min(1, Math.abs(carState.speed) / 3.6);
           const driftBonus = handbrake && Math.abs(carState.speed) > 5 ? 1.45 : 1.0;
           const reverseSign = carState.speed >= 0 ? 1 : -1;
@@ -2239,6 +2335,21 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
               finalX += pushX * (hitDist - d);
               finalZ += pushZ * (hitDist - d);
               collided = true;
+            }
+          }
+
+          // A fast car can cross an NPC between frames, so test its swept path.
+          const impactKmh = Math.abs(carState.speed) * 3.6;
+          if (impactKmh >= 8) {
+            for (const ped of pedestrians) {
+              if (ped.fallTimer > 0 || !ped.rig.group.visible) continue;
+              if (sweptDistance({x: carState.x, z: carState.z}, {x: finalX, z: finalZ}, {x: ped.worldX, z: ped.worldZ}) < (playerRig.isMotorcycle ? 1.1 : 1.7)) {
+                ped.fallTimer = 7;
+                ped.mode = 'stroll';
+                carState.speed *= 0.45;
+                soundEngine.playBump();
+                window.dispatchEvent(new CustomEvent(ACCIDENT_EVENT, { detail: { type: 'pedestrian', speedKmh: impactKmh } }));
+              }
             }
           }
 
@@ -2358,11 +2469,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
               playerRig.cockpit.steeringWheelPivot.rotation.z = 0;
             } else {
               playerRig.cockpit.steeringWheelPivot.rotation.y = 0;
-              playerRig.cockpit.steeringWheelPivot.rotation.z = THREE.MathUtils.clamp(
-                carState.steerAngle * 2.1,
-                -0.72,
-                0.72
-              );
+              playerRig.cockpit.steeringWheelPivot.rotation.z = carState.steeringWheelAngle;
             }
 
             // Animate 3D Speedometer Needle (0..140 km/h -> +2.18 .. -2.18 rad) & RPM Needle
@@ -2853,6 +2960,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
             fuelL: fuelRef.current,
             fuelCapacityL: stats.fuelCapacityL,
             district: getDistrictAt(activeX, activeZ),
+            districtName: getOuterDistrictAt(activeX, activeZ)?.name,
             currentStreet: street,
             nearFuelStation: nearFuelFlag,
             nearTargetZone: nearTargetFlag,
@@ -2896,7 +3004,7 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
             trafficSignalNS: signals.ns,
             trafficSignalEW: signals.ew,
             timeOfDayHours: dayNight.hours,
-            distanceToTargetM: Math.round(distToTarget * 1.45),
+            distanceToTargetM: targetPt ? Math.round(cachedRoute.length > 1 ? remainingRouteDistance({ x: activeX, z: activeZ }, cachedRoute) : distToTarget) : 0,
             gear: carState.activeGear,
             rpm: Number(doorAnim.rpmSmooth.toFixed(2)),
             headlightsOn: carState.headlightsOn,
@@ -2910,6 +3018,12 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
         soundEngine.stopEngine();
       }
 
+      if (propsRef.current.screenState === 'playing' && phoneCameraRequest && propsRef.current.tabletOpen) {
+        phoneCamera.render(renderer, scene, phoneCameraRequest, playerRig, courierRig, footState.active, now, isSoftwareGl);
+      }
+      if (propsRef.current.screenState === 'playing' && propsRef.current.cameraMode === 'pov' && !footState.active) {
+        rearViewMirrors.update(renderer, scene, playerRig.group, now, isSoftwareGl);
+      }
       renderer.render(scene, camera);
 
       if (isSoftwareGl) {
@@ -2936,6 +3050,8 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointercancel', onPointerUp);
       renderer.domElement.removeEventListener('dblclick', onDoubleClick);
+      window.removeEventListener(PHONE_CAMERA_EVENT, onPhoneCamera);
+      window.removeEventListener(HORN_EVENT, onHorn);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearKeys);
@@ -2948,6 +3064,8 @@ export const AntalyaViewport: React.FC<AntalyaViewportProps> = ({
       rainGeo.dispose();
       rainMat.dispose();
       envRT?.dispose();
+      rearViewMirrors.dispose();
+      phoneCamera.dispose();
       renderer.dispose();
     };
   }, []);

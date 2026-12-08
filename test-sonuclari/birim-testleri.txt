@@ -1,0 +1,332 @@
+
+> react-example@0.0.0 test
+> tsx --test src/game/rules.test.ts
+
+TAP version 13
+# Subtest: Antalya road pathfinding connects Muratpasa to Lara cleanly
+ok 1 - Antalya road pathfinding connects Muratpasa to Lara cleanly
+  ---
+  duration_ms: 1.85509
+  type: 'test'
+  ...
+# Subtest: Turn guidance reports arrival when close to destination and directional turn along corners
+ok 2 - Turn guidance reports arrival when close to destination and directional turn along corners
+  ---
+  duration_ms: 0.422282
+  type: 'test'
+  ...
+# Subtest: Vehicle upgrades increase effective stats and deduct TL accurately
+ok 3 - Vehicle upgrades increase effective stats and deduct TL accurately
+  ---
+  duration_ms: 0.857921
+  type: 'test'
+  ...
+# Subtest: Job offers stay within unlocked districts and sort properly
+ok 4 - Job offers stay within unlocked districts and sort properly
+  ---
+  duration_ms: 0.961277
+  type: 'test'
+  ...
+# Subtest: Completing a delivery pays express bonus, updates missions, and allows claiming reward
+ok 5 - Completing a delivery pays express bonus, updates missions, and allows claiming reward
+  ---
+  duration_ms: 12.772327
+  type: 'test'
+  ...
+# Subtest: All 5 Antalya districts start unlocked for free and company can hire drivers, buy vehicles, and refuel
+ok 6 - All 5 Antalya districts start unlocked for free and company can hire drivers, buy vehicles, and refuel
+  ---
+  duration_ms: 0.653538
+  type: 'test'
+  ...
+# Subtest: Day-night lighting transitions smoothly between day, sunset, and night
+ok 7 - Day-night lighting transitions smoothly between day, sunset, and night
+  ---
+  duration_ms: 0.484684
+  type: 'test'
+  ...
+# Subtest: Progressive steering damps sharpness at higher speed and respects sensitivity
+ok 8 - Progressive steering damps sharpness at higher speed and respects sensitivity
+  ---
+  duration_ms: 0.146313
+  type: 'test'
+  ...
+# Subtest: Doğu Garajı landmark POI exists and routes cleanly from Muratpaşa
+ok 9 - Doğu Garajı landmark POI exists and routes cleanly from Muratpaşa
+  ---
+  duration_ms: 0.432808
+  type: 'test'
+  ...
+# Subtest: All 07 Akaryakıt fuel stations sit completely off-road with generous clearance
+ok 10 - All 07 Akaryakıt fuel stations sit completely off-road with generous clearance
+  ---
+  duration_ms: 0.46184
+  type: 'test'
+  ...
+# Subtest: Right-lane navigation offset places route in Turkish right-hand lane without double-offsetting player
+ok 11 - Right-lane navigation offset places route in Turkish right-hand lane without double-offsetting player
+  ---
+  duration_ms: 0.49573
+  type: 'test'
+  ...
+# Subtest: Vehicle longitudinal physics builds smooth momentum, coasts naturally, and stops before reversing
+ok 12 - Vehicle longitudinal physics builds smooth momentum, coasts naturally, and stops before reversing
+  ---
+  duration_ms: 0.803877
+  type: 'test'
+  ...
+# Subtest: Player starts unemployed and can apply for Antalya careers via phone or branch with branch bonus
+ok 13 - Player starts unemployed and can apply for Antalya careers via phone or branch with branch bonus
+  ---
+  duration_ms: 0.395282
+  type: 'test'
+  ...
+# Subtest: Traffic light cycle guarantees orthogonal NS/EW mutual exclusion and smooth yellow transitions
+ok 14 - Traffic light cycle guarantees orthogonal NS/EW mutual exclusion and smooth yellow transitions
+  ---
+  duration_ms: 0.149316
+  type: 'test'
+  ...
+# Subtest: Weather presets, custom paint, and EDS speed fines behave cleanly
+ok 15 - Weather presets, custom paint, and EDS speed fines behave cleanly
+  ---
+  duration_ms: 0.264007
+  type: 'test'
+  ...
+# Subtest: Manual transmission supports R, N, 1-5 gear speed bands, RPM curves, and safe shifting
+ok 16 - Manual transmission supports R, N, 1-5 gear speed bands, RPM curves, and safe shifting
+  ---
+  duration_ms: 0.843526
+  type: 'test'
+  ...
+# Subtest: Expanded 11x11 Antalya metropolis connects Hurma to Aksu Havalimanı and keeps all 8 fuel stations off-road
+ok 17 - Expanded 11x11 Antalya metropolis connects Hurma to Aksu Havalimanı and keeps all 8 fuel stations off-road
+  ---
+  duration_ms: 0.284327
+  type: 'test'
+  ...
+# Subtest: Duplicate application to already-active career is strictly locked (zero extra bonus or messages)
+ok 18 - Duplicate application to already-active career is strictly locked (zero extra bonus or messages)
+  ---
+  duration_ms: 0.16518
+  type: 'test'
+  ...
+# Subtest: Courier motorcycles (125cc & Maxi-Scooter) buy, upgrade, and grant +15% hot delivery express bonus
+ok 19 - Courier motorcycles (125cc & Maxi-Scooter) buy, upgrade, and grant +15% hot delivery express bonus
+  ---
+  duration_ms: 0.381327
+  type: 'test'
+  ...
+# Subtest: All career branches, enterable Antalya shops, fuel stations, and delivery POIs remain cleanly off-road
+ok 20 - All career branches, enterable Antalya shops, fuel stations, and delivery POIs remain cleanly off-road
+  ---
+  duration_ms: 0.580544
+  type: 'test'
+  ...
+# Subtest: Survival needs, retail shop purchases, visible held-item consumption, and cashier shifts work cleanly
+ok 21 - Survival needs, retail shop purchases, visible held-item consumption, and cashier shifts work cleanly
+  ---
+  duration_ms: 0.470344
+  type: 'test'
+  ...
+# Subtest: Real estate office and all 6 Antalya apartments stay cleanly off-road with location-based rent tiers
+ok 22 - Real estate office and all 6 Antalya apartments stay cleanly off-road with location-based rent tiers
+  ---
+  duration_ms: 0.259575
+  type: 'test'
+  ...
+# Subtest: Broker negotiation discounts rent, renting sets home apartment, and sleeping restores energy & advances time
+ok 23 - Broker negotiation discounts rent, renting sets home apartment, and sleeping restores energy & advances time
+  ---
+  duration_ms: 0.56035
+  type: 'test'
+  ...
+# Subtest: 50.000 TL initial cash, boosted vehicle speeds, operating hours (7/24 Tekel vs closed night offices/markets), malls & highway exits
+ok 24 - 50.000 TL initial cash, boosted vehicle speeds, operating hours (7/24 Tekel vs closed night offices/markets), malls & highway exits
+  ---
+  duration_ms: 0.375383
+  type: 'test'
+  ...
+# Subtest: 07 Oto Galeri Showroom bargaining, Akdeniz Sanayi Ekspertiz/Tint/Plate/Wash, and D400/D650 highway corridors
+ok 25 - 07 Oto Galeri Showroom bargaining, Akdeniz Sanayi Ekspertiz/Tint/Plate/Wash, and D400/D650 highway corridors
+  ---
+  duration_ms: 0.771172
+  type: 'test'
+  ...
+# Subtest: Phase 2: AVM Food Court, TeknoAkdeniz Courier Gear, Akdeniz Ev Dekorasyon & Antalya Scenic Landmarks
+ok 26 - Phase 2: AVM Food Court, TeknoAkdeniz Courier Gear, Akdeniz Ev Dekorasyon & Antalya Scenic Landmarks
+  ---
+  duration_ms: 0.636563
+  type: 'test'
+  ...
+# Subtest: Phase 3: Outer Antalya District Terminals, Live D400/D650 Highway Contracts, Rest Stop Specialties & Intercity Fleet Routes
+ok 27 - Phase 3: Outer Antalya District Terminals, Live D400/D650 Highway Contracts, Rest Stop Specialties & Intercity Fleet Routes
+  ---
+  duration_ms: 0.96069
+  type: 'test'
+  ...
+# Subtest: Step 1 Overhaul: Multi-tier Auto Galleries, 3 Sanayi Complexes & 6 Specialist Shops, Doğu Garajı, Residential Sites, Driveway & U-Turn GPS, Sidewalk Pedestrians & Tree-Lamp Separation
+ok 28 - Step 1 Overhaul: Multi-tier Auto Galleries, 3 Sanayi Complexes & 6 Specialist Shops, Doğu Garajı, Residential Sites, Driveway & U-Turn GPS, Sidewalk Pedestrians & Tree-Lamp Separation
+  ---
+  duration_ms: 2.095849
+  type: 'test'
+  ...
+# Subtest: Road intersection destinations do not require a driveway
+ok 29 - Road intersection destinations do not require a driveway
+  ---
+  duration_ms: 0.184846
+  type: 'test'
+  ...
+# Subtest: City GPS follows streets between access points, not diagonals through blocks
+ok 30 - City GPS follows streets between access points, not diagonals through blocks
+  ---
+  duration_ms: 0.512592
+  type: 'test'
+  ...
+# Subtest: Fuel station entrances face the nearest avenue
+ok 31 - Fuel station entrances face the nearest avenue
+  ---
+  duration_ms: 3.178166
+  type: 'test'
+  ...
+# Subtest: Residential compounds do not cover fuel stations or existing shops
+ok 32 - Residential compounds do not cover fuel stations or existing shops
+  ---
+  duration_ms: 0.229438
+  type: 'test'
+  ...
+# Subtest: Regional routes use the correct highway junctions in both directions
+ok 33 - Regional routes use the correct highway junctions in both directions
+  ---
+  duration_ms: 0.642983
+  type: 'test'
+  ...
+# Subtest: Sanayi sites remain clear of existing shops, apartments and fuel stations
+ok 34 - Sanayi sites remain clear of existing shops, apartments and fuel stations
+  ---
+  duration_ms: 0.189029
+  type: 'test'
+  ...
+# Subtest: All 19 Antalya districts have an open city area or a connected outer center
+ok 35 - All 19 Antalya districts have an open city area or a connected outer center
+  ---
+  duration_ms: 1.859758
+  type: 'test'
+  ...
+# Subtest: Inventory transfers are capacity-aware, vehicle-specific and respect location access
+ok 36 - Inventory transfers are capacity-aware, vehicle-specific and respect location access
+  ---
+  duration_ms: 1.41914
+  type: 'test'
+  ...
+# Subtest: Backpack and trunk reject purchases or transfers exceeding capacity without losing items
+ok 37 - Backpack and trunk reject purchases or transfers exceeding capacity without losing items
+  ---
+  duration_ms: 0.632928
+  type: 'test'
+  ...
+# Subtest: 900-degree steering targets, horn range and additional vehicles are defined
+ok 38 - 900-degree steering targets, horn range and additional vehicles are defined
+  ---
+  duration_ms: 2.246954
+  type: 'test'
+  ...
+# Subtest: Residential sites and industrial workshops stay clear of city road surfaces
+ok 39 - Residential sites and industrial workshops stay clear of city road surfaces
+  ---
+  duration_ms: 0.729258
+  type: 'test'
+  ...
+# Subtest: Phone contacts validate, persist through normalization and reject duplicates
+ok 40 - Phone contacts validate, persist through normalization and reject duplicates
+  ---
+  duration_ms: 0.895208
+  type: 'test'
+  ...
+# Subtest: Local social posts validate images and persist likes and comments
+ok 41 - Local social posts validate images and persist likes and comments
+  ---
+  duration_ms: 0.924042
+  type: 'test'
+  ...
+# Subtest: Pedestrian density expands only within the existing safe routes
+ok 42 - Pedestrian density expands only within the existing safe routes
+  ---
+  duration_ms: 0.75555
+  type: 'test'
+  ...
+# Subtest: Swept accident detection catches crossings and ignores near misses
+ok 43 - Swept accident detection catches crossings and ignores near misses
+  ---
+  duration_ms: 0.594722
+  type: 'test'
+  ...
+# Subtest: Accident consequences and care are persistent and avoid negative balances
+ok 44 - Accident consequences and care are persistent and avoid negative balances
+  ---
+  duration_ms: 0.616443
+  type: 'test'
+  ...
+# Subtest: Hospital access point and driveway remain within the city block and clear of roadside furniture
+ok 45 - Hospital access point and driveway remain within the city block and clear of roadside furniture
+  ---
+  duration_ms: 1.714707
+  type: 'test'
+  ...
+# Subtest: Ruhsatlı silah, GBT araması ve çanta kapasitesi işlemleri
+ok 46 - Ruhsatlı silah, GBT araması ve çanta kapasitesi işlemleri
+  ---
+  duration_ms: 0.917095
+  type: 'test'
+  ...
+# Subtest: Yasaklı madde ve kayıt dışı silah arama, el koyma, ceza ve kayıt üretir
+ok 47 - Yasaklı madde ve kayıt dışı silah arama, el koyma, ceza ve kayıt üretir
+  ---
+  duration_ms: 0.931384
+  type: 'test'
+  ...
+# Subtest: Polis çanta dışındaki eşyaları üst aramasında almaz
+ok 48 - Polis çanta dışındaki eşyaları üst aramasında almaz
+  ---
+  duration_ms: 0.661987
+  type: 'test'
+  ...
+# Subtest: Map projections keep equal world scale, do not clamp distant coordinates, and pin only off-screen markers
+ok 49 - Map projections keep equal world scale, do not clamp distant coordinates, and pin only off-screen markers
+  ---
+  duration_ms: 1.178895
+  type: 'test'
+  ...
+# Subtest: GPS distance follows the remaining route instead of straight-line distance
+ok 50 - GPS distance follows the remaining route instead of straight-line distance
+  ---
+  duration_ms: 0.990313
+  type: 'test'
+  ...
+# Subtest: Yeraltı iş döngüsü teminat, gece primi ve rütbe ile kalıcı şekilde işler
+ok 51 - Yeraltı iş döngüsü teminat, gece primi ve rütbe ile kalıcı şekilde işler
+  ---
+  duration_ms: 0.944529
+  type: 'test'
+  ...
+# Subtest: Yeraltı paketine el konması ve süre aşımı teminatı ve itibarı kaybettirir
+ok 52 - Yeraltı paketine el konması ve süre aşımı teminatı ve itibarı kaybettirir
+  ---
+  duration_ms: 0.56248
+  type: 'test'
+  ...
+# Subtest: Kurgu yayın takipçi ve oyun parası üretir; yüklemede yeniden başlamaz
+ok 53 - Kurgu yayın takipçi ve oyun parası üretir; yüklemede yeniden başlamaz
+  ---
+  duration_ms: 0.370315
+  type: 'test'
+  ...
+1..53
+# tests 53
+# suites 0
+# pass 53
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 490.256318

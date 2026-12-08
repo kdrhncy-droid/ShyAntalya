@@ -1,8 +1,14 @@
+import type { UndergroundState } from './jobs/underground';
+import type { SecurityState } from './interactions/security';
+import type { InjuryState } from './interactions/accidents';
+import type { SocialState } from './phone/social';
+import type { PhoneState } from './phone/contacts';
+import type { InventoryState } from './inventory/inventory';
 export type GameScreenState = 'title' | 'playing' | 'paused';
 
 export type DistrictId = 'muratpasa' | 'kaleici' | 'konyaalti' | 'lara' | 'kepez';
 
-export type VehicleId = 'sahin' | 'moto_scooter' | 'doblo' | 'moto_maxi' | 'panelvan' | 'kamyonet';
+export type VehicleId = 'sahin' | 'moto_scooter' | 'doblo' | 'moto_maxi' | 'panelvan' | 'kamyonet' | 'hatchback' | 'suv';
 
 export type TrafficVehicleType = 'sedan' | 'taxi' | 'hatchback' | 'suv' | 'minibus' | 'bus' | 'van';
 
@@ -19,7 +25,13 @@ export type TabletTab =
   | 'company'
   | 'housing'
   | 'missions'
-  | 'bank';
+  | 'bank'
+  | 'inventory'
+  | 'contacts'
+  | 'camera'
+  | 'social'
+  | 'health'
+  | 'security';
 
 export type VehicleSubTab = 'upgrade' | 'customize' | 'roadside' | 'garage';
 
@@ -268,6 +280,7 @@ export interface LiveTelemetry {
   fuelL: number;
   fuelCapacityL: number;
   district: DistrictId;
+  districtName?: string;
   currentStreet: string;
   nearFuelStation: boolean;
   nearTargetZone: boolean;
@@ -596,6 +609,11 @@ export interface IntercityFleetRoute {
 }
 
 export interface CompanyState {
+  phone: PhoneState;
+  social: SocialState;
+  injury: InjuryState;
+  security: SecurityState;
+  underground: UndergroundState;
   name: string;
   activeCareer: CareerId;
   appliedCareers: Array<Exclude<CareerId, 'unemployed'>>;
@@ -616,8 +634,10 @@ export interface CompanyState {
   customPlateByVehicle: Partial<Record<VehicleId, string>>;
   vehicleHealthByVehicle: Record<VehicleId, number>; // 0..100%
   vehicleDirtByVehicle: Record<VehicleId, number>; // 0..100%
-  negotiatedVehicleDiscounts: Partial<Record<VehicleId, number>>; // 0..15%
+  negotiatedVehicleDiscounts: Partial<Record<VehicleId, number>>; // legacy/main gallery
+  negotiatedDiscountsByGallery?: Record<string, Partial<Record<VehicleId, number>>>;
   currentFuelL: number;
+  inventory?: InventoryState;
   drivers: CourierDriver[];
   messages: GameMessage[];
   missions: GameMission[];

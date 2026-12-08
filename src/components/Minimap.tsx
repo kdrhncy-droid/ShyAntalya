@@ -1,3 +1,8 @@
+import { mapProjection, CITY_MAP_BOUNDS, REGIONAL_MAP_BOUNDS, inMapBounds, edgePin } from '../game/map/projection';
+import { HOSPITAL } from '../game/buildings/hospital';
+import { POLICE_STATION } from '../game/interactions/security';
+import { RegionalMap } from './RegionalMap';
+import { OUTER_DISTRICTS, type OuterDistrict } from '../game/districts/outerDistrictsData';
 import React from 'react';
 import { Maximize2, Navigation, X } from 'lucide-react';
 import {
@@ -25,6 +30,7 @@ import {
   CareerDefinition,
   MallDefinition,
   OuterDistrictHub,
+  PoiLocation,
   SanayiWorkshopLocation,
   ScenicLandmark,
   ShopDefinition,
@@ -58,16 +64,10 @@ export const Minimap: React.FC<MinimapProps> = ({
   onToggleFullView,
   onExpandMap,
 }) => {
-  // Full Antalya City View fits the entire 1200m x 1100m 11x11 city + Mediterranean coast inside the minimap!
-  // Zoomed View follows player within ~320m diameter.
-  const mapX = (wx: number) =>
-    fullView
-      ? Math.max(6, Math.min(134, 70 + (wx / 660) * 64))
-      : 70 + ((wx - playerX) / 160) * 70;
-  const mapZ = (wz: number) =>
-    fullView
-      ? Math.max(6, Math.min(134, 64 + (wz / 640) * 59))
-      : 70 + ((wz - playerZ) / 160) * 70;
+  const regionalView = fullView && (!inMapBounds({ x: playerX, z: playerZ }, CITY_MAP_BOUNDS) || Boolean(targetPoint && !inMapBounds(targetPoint, CITY_MAP_BOUNDS)));
+  const projection = mapProjection(regionalView ? REGIONAL_MAP_BOUNDS : CITY_MAP_BOUNDS, 140, 140, 6);
+  const mapX = (wx: number) => fullView ? projection.x(wx) : 70 + ((wx - playerX) / 160) * 70;
+  const mapZ = (wz: number) => fullView ? projection.z(wz) : 70 + ((wz - playerZ) / 160) * 70;
 
   const deg = (-heading * 180) / Math.PI;
   const playerSvgX = fullView ? mapX(playerX) : 70;
@@ -77,26 +77,8 @@ export const Minimap: React.FC<MinimapProps> = ({
     .map((pt) => `${mapX(pt.x).toFixed(1)},${mapZ(pt.z).toFixed(1)}`)
     .join(' ');
 
-  let targetPinX = 70;
-  let targetPinZ = 70;
-  if (targetPoint) {
-    if (fullView) {
-      targetPinX = mapX(targetPoint.x);
-      targetPinZ = mapZ(targetPoint.z);
-    } else {
-      const rawX = mapX(targetPoint.x) - 70;
-      const rawZ = mapZ(targetPoint.z) - 70;
-      const dist = Math.hypot(rawX, rawZ);
-      const maxR = 60;
-      if (dist > maxR) {
-        targetPinX = 70 + (rawX / dist) * maxR;
-        targetPinZ = 70 + (rawZ / dist) * maxR;
-      } else {
-        targetPinX = 70 + rawX;
-        targetPinZ = 70 + rawZ;
-      }
-    }
-  }
+  const targetPin = targetPoint ? edgePin(mapX(targetPoint.x), mapZ(targetPoint.z), 70, 70, 62) : null;
+
 
   return (
     <div className="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0">
@@ -133,6 +115,10 @@ export const Minimap: React.FC<MinimapProps> = ({
           <rect x="0" y={mapZ(562)} width="140" height="10" fill="#E9D5A1" />
           <rect x="0" y={mapZ(574)} width="140" height="240" fill="#0891B2" />
 
+          {/* Regional highways follow the actual game-world axes. */}
+          {[[[-2460,220],[-600,220]],[[600,-110],[2460,-110]],[[0,-2300],[0,-550]]].map((ends,i) => <line key={i} x1={mapX(ends[0][0])} y1={mapZ(ends[0][1])} x2={mapX(ends[1][0])} y2={mapZ(ends[1][1])} stroke="#f8fafc" strokeWidth={regionalView ? 1.6 : 4} />)}
+          {regionalView && OUTER_DISTRICTS.map(d => <circle key={d.id} cx={mapX(d.x)} cy={mapZ(d.z)} r="1.5" fill={d.color} />)}
+
           {/* Entire 11x11 Road Grid */}
           {ROAD_Z.map((rz) => (
             <line
@@ -159,6 +145,7 @@ export const Minimap: React.FC<MinimapProps> = ({
             />
           ))}
 
+          {!regionalView && <g>
           {/* 4 Physical Career Branches */}
           {CAREER_JOBS.map((cb) => (
             <rect
@@ -315,7 +302,11 @@ export const Minimap: React.FC<MinimapProps> = ({
             );
           })}
 
-          {/* Active Right-Lane Navigation Route */}
+          {[HOSPITAL, POLICE_STATION].map(place => <circle key={place.name} cx={mapX(place.entranceX)} cy={mapZ(place.entranceZ)} r={regionalView ? 1 : 3} fill={place === HOSPITAL ? '#ef4444' : '#1d4ed8'} stroke="white" strokeWidth="1" />)}
+
+          </g>}
+
+          {/* Active navigation route */}
           {routePoints.length >= 2 && (
             <polyline
               points={routeStr}
@@ -328,8 +319,8 @@ export const Minimap: React.FC<MinimapProps> = ({
           )}
 
           {/* Destination Pin */}
-          {targetPoint && (
-            <g transform={`translate(${targetPinX}, ${targetPinZ})`}>
+          {targetPin && (
+            <g transform={`translate(${targetPin.x}, ${targetPin.z})`}>
               <circle r={fullView ? '4.5' : '6'} fill="#F97316" stroke="#FFFFFF" strokeWidth="1.5" />
               <circle r="1.8" fill="#FFFFFF" />
             </g>
@@ -355,7 +346,7 @@ export const Minimap: React.FC<MinimapProps> = ({
         className="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#11141B]/90 border border-white/15 text-[9px] font-extrabold text-white hover:text-[#FACC15] cursor-pointer"
         title="Tüm Harita / Yakın Takip Değiştir"
       >
-        {fullView ? 'TAM' : 'YAKIN'}
+        {regionalView ? 'BÖLGE' : fullView ? 'TAM' : 'YAKIN'}
       </button>
 
       {/* Top-Right Expand Icon */}
@@ -392,6 +383,7 @@ interface FullAntalyaMapModalProps {
   rentedApartmentId?: string | null;
   onSelectBranchWaypoint: (branch: CareerDefinition) => void;
   onSelectShopWaypoint?: (shop: ShopDefinition) => void;
+  onSelectFuelWaypoint?: (fuel: PoiLocation) => void;
   onSelectMallWaypoint?: (mall: MallDefinition) => void;
   onSelectRealEstateWaypoint?: () => void;
   onSelectShowroomWaypoint?: (gallery?: AutoShowroomLocation) => void;
@@ -400,6 +392,9 @@ interface FullAntalyaMapModalProps {
   onSelectApartmentWaypoint?: (apt: ApartmentListing) => void;
   onSelectLandmarkWaypoint?: (lm: ScenicLandmark) => void;
   onSelectOuterHubWaypoint?: (hub: OuterDistrictHub) => void;
+  onSelectOuterDistrict?: (district: OuterDistrict) => void;
+  onSelectHospital?: () => void;
+  onSelectPoliceStation?: () => void;
   onClose: () => void;
 }
 
@@ -412,6 +407,7 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
   rentedApartmentId = null,
   onSelectBranchWaypoint,
   onSelectShopWaypoint,
+  onSelectFuelWaypoint,
   onSelectMallWaypoint,
   onSelectRealEstateWaypoint,
   onSelectShowroomWaypoint,
@@ -420,11 +416,14 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
   onSelectApartmentWaypoint,
   onSelectLandmarkWaypoint,
   onSelectOuterHubWaypoint,
+  onSelectOuterDistrict,
+  onSelectHospital,
+  onSelectPoliceStation,
   onClose,
 }) => {
-  // SVG space: 720 x 520 covering x in [-660..660], z in [-600..650] (clamped cleanly when on extended D400/D650 highways)
-  const sx = (wx: number) => Math.max(18, Math.min(702, 360 + (wx / 660) * 328));
-  const sz = (wz: number) => Math.max(18, Math.min(502, 228 + (wz / 640) * 216));
+  // Use one scale for both axes. Out-of-city points are clipped, never pinned to a false city location.
+  const cityProjection = mapProjection(CITY_MAP_BOUNDS, 720, 520, 20);
+  const sx = cityProjection.x, sz = cityProjection.z;
   const deg = (-heading * 180) / Math.PI;
 
   const routeStr = routePoints
@@ -442,10 +441,10 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-white">
-              Antalya Tam Şehir Haritası (11×11 Bulvar)
+              Antalya Oyun Haritası
             </h2>
             <p className="text-xs text-slate-400">
-              5 İlçe · {ANTALYA_MALLS.length} Büyük AVM · {ANTALYA_SHOPS.length} Market &amp; 7/24 Tekel · {ANTALYA_APARTMENTS.length} Apartman · {HIGHWAY_EXITS.length} Çevre Çıkışı
+              Şematik şehir merkezi · {ANTALYA_MALLS.length} Büyük AVM · {ANTALYA_SHOPS.length} Market &amp; 7/24 Tekel · {ANTALYA_APARTMENTS.length} Apartman · {HIGHWAY_EXITS.length} Çevre Çıkışı
             </p>
           </div>
           <button
@@ -459,8 +458,8 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
         </div>
 
         <div className="p-3 sm:p-4 flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
-          <div className="relative rounded-2xl overflow-hidden border border-white/12 bg-[#E5DEC9]">
-            <svg viewBox="0 0 720 520" className="w-full h-auto max-h-[60vh] block">
+          <div className="relative shrink-0 rounded-2xl overflow-hidden border border-white/12 bg-[#E5DEC9]">
+            <svg viewBox="0 0 720 520" data-testid="city-map" aria-label="Şehir merkezi haritası" className="w-full h-auto max-h-[60vh] block">
               <rect x="0" y="0" width="720" height="520" fill="#E6DFD1" />
 
               {/* 5 Antalya Districts */}
@@ -538,6 +537,8 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
                 />
               ))}
 
+              {[[[-2460,220],[-600,220]],[[600,-110],[2460,-110]],[[0,-2300],[0,-550]]].map((ends,i) => <line key={i} x1={sx(ends[0][0])} y1={sz(ends[0][1])} x2={sx(ends[1][0])} y2={sz(ends[1][1])} stroke="#f8fafc" strokeWidth="5.2" />)}
+
               {/* Active Navigation Route */}
               {routePoints.length >= 2 && (
                 <polyline
@@ -562,7 +563,7 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
 
               {/* 07 Akaryakıt Fuel Stations */}
               {FUEL_STATIONS.map((fs) => (
-                <g key={fs.id} transform={`translate(${sx(fs.x)}, ${sz(fs.z)})`}>
+                <g key={fs.id} transform={`translate(${sx(fs.x)}, ${sz(fs.z)})`} role="button" tabIndex={0} aria-label={`${fs.name} rotası`} className="cursor-pointer" onClick={() => onSelectFuelWaypoint?.(fs)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelectFuelWaypoint?.(fs);}}}>
                   <circle r="7.5" fill="#EAB308" stroke="#111827" strokeWidth="2" />
                   <text y="3" textAnchor="middle" fill="#111827" fontSize="8" fontWeight="900">
                     07
@@ -830,8 +831,9 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
                 );
               })}
 
+              {[{place:HOSPITAL,action:onSelectHospital,label:'Hastane',color:'#dc2626'}, {place:POLICE_STATION,action:onSelectPoliceStation,label:'Karakol',color:'#1d4ed8'}].map(({place,action,label,color}) => <g key={label} role="button" tabIndex={0} aria-label={`${label} rotası`} onClick={action} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action?.();}}} transform={`translate(${sx(place.entranceX)}, ${sz(place.entranceZ)})`} className="cursor-pointer"><circle r="11" fill={color} stroke="white" strokeWidth="2"/><text textAnchor="middle" y="3" fill="white" fontSize="8" fontWeight="bold">{label === 'Hastane' ? '+' : 'P'}</text></g>)}
               {/* Target Pin */}
-              {targetPoint && (
+              {targetPoint && inMapBounds(targetPoint, CITY_MAP_BOUNDS) && (
                 <g transform={`translate(${sx(targetPoint.x)}, ${sz(targetPoint.z)})`}>
                   <circle r="10" fill="#F97316" stroke="#FFFFFF" strokeWidth="2.5" />
                   <circle r="3.5" fill="#FFFFFF" />
@@ -839,15 +841,17 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
               )}
 
               {/* Live Player Marker */}
-              <g transform={`translate(${sx(playerX)}, ${sz(playerZ)}) rotate(${deg})`}>
+              {inMapBounds({x:playerX,z:playerZ}, CITY_MAP_BOUNDS) && <g transform={`translate(${sx(playerX)}, ${sz(playerZ)}) rotate(${deg})`}>
                 <circle r="10" fill="#2563EB" stroke="#FFFFFF" strokeWidth="2.5" />
                 <polygon points="0,-7 5.5,5 0,2.5 -5.5,5" fill="#FFFFFF" />
-              </g>
+              </g>}
             </svg>
           </div>
 
+          <RegionalMap player={{ x: playerX, z: playerZ }} target={targetPoint} routePoints={routePoints} onSelect={onSelectOuterDistrict} />
+
           {/* Interactive Branch GPS Buttons + Legend */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-[#2563EB] border border-white" />
@@ -888,6 +892,9 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <button type="button" onClick={onSelectHospital} className="px-2.5 py-1.5 rounded-xl bg-red-900 text-white text-xs">Hastane</button>
+              <button type="button" onClick={onSelectPoliceStation} className="px-2.5 py-1.5 rounded-xl bg-blue-900 text-white text-xs">Karakol</button>
+              {FUEL_STATIONS.map(fs => <button key={fs.id} type="button" onClick={() => onSelectFuelWaypoint?.(fs)} className="px-2.5 py-1.5 rounded-xl bg-amber-900 text-white text-xs">{fs.name}</button>)}
               {ANTALYA_AUTO_GALLERIES.map((gal) => (
                 <button
                   key={gal.id}
@@ -948,6 +955,13 @@ export const FullAntalyaMapModal: React.FC<FullAntalyaMapModalProps> = ({
                 >
                   <Navigation className="w-3 h-3 text-emerald-300" />
                   <span>{hub.corridorCode}: {hub.shortTitle}</span>
+                </button>
+              ))}
+              {OUTER_DISTRICTS.map((district) => (
+                <button key={district.id} type="button" data-testid={`map-district-${district.id}`}
+                  onClick={() => onSelectOuterDistrict?.(district)}
+                  className="px-2.5 py-1.5 rounded-xl bg-emerald-950/85 hover:bg-emerald-900 border border-emerald-400/55 text-[11px] font-bold text-emerald-200 flex items-center gap-1.5 cursor-pointer">
+                  <Navigation className="w-3 h-3" /> {district.name}
                 </button>
               ))}
               {CAREER_JOBS.map((cb) => (
