@@ -1,0 +1,14 @@
+
+> react-example@0.0.0 build
+> vite build
+
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 1718 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     1.51 kB │ gzip:   0.69 kB
+dist/assets/index-DzWfnmyx.css     82.86 kB │ gzip:  13.11 kB
+dist/assets/index-BswjweD3.js   1,353.32 kB │ gzip: 362.09 kB
+
+✓ built in 670ms

@@ -12,7 +12,7 @@ export interface PedestrianSidewalkSpec {
 /**
  * 60 strictly sidewalk-only pedestrian routes across Antalya.
  * Every route satisfies:
- * 1) |fixed - roadCoord| >= 9.6m for all ROAD_X / ROAD_Z (-550,-440,-330,-220,-110,0,110,220,330,440,550)
+ * 1) |fixed - roadCoord| >= 9.6m for all ROAD_X / ROAD_Z (x: 120m, z: 110m aralıklarla)
  * 2) [min, max] remains strictly within a single city block (never crosses a road centerline).
  */
 export const CITY_SIDEWALK_PEDESTRIAN_SPECS: PedestrianSidewalkSpec[] = [
@@ -21,10 +21,10 @@ export const CITY_SIDEWALK_PEDESTRIAN_SPECS: PedestrianSidewalkSpec[] = [
   { axis: 'x', fixed: -11.2, min: -96, max: -14, speed: 1.65 },
   { axis: 'x', fixed: 11.2, min: 14, max: 96, speed: 1.72 },
   { axis: 'x', fixed: -11.2, min: 14, max: 96, speed: 1.48 },
-  { axis: 'x', fixed: 11.2, min: 124, max: 206, speed: 1.60 },
-  { axis: 'x', fixed: -11.2, min: 124, max: 206, speed: 1.52 },
-  { axis: 'x', fixed: 11.2, min: -206, max: -124, speed: 1.68 },
-  { axis: 'x', fixed: -11.2, min: -206, max: -124, speed: 1.58 },
+  { axis: 'x', fixed: 11.2, min: 134, max: 206, speed: 1.60 },
+  { axis: 'x', fixed: -11.2, min: 134, max: 206, speed: 1.52 },
+  { axis: 'x', fixed: 11.2, min: -206, max: -134, speed: 1.68 },
+  { axis: 'x', fixed: -11.2, min: -206, max: -134, speed: 1.58 },
 
   // Atatürk Caddesi & Kaleiçi / Üçkapılar sidewalks (x = ±11.2, x = 98.8, x = 121.2)
   { axis: 'z', fixed: 11.2, min: -96, max: -14, speed: 1.62 },
@@ -32,29 +32,29 @@ export const CITY_SIDEWALK_PEDESTRIAN_SPECS: PedestrianSidewalkSpec[] = [
   { axis: 'z', fixed: 11.2, min: 14, max: 96, speed: 1.74 },
   { axis: 'z', fixed: -11.2, min: 14, max: 96, speed: 1.56 },
   { axis: 'z', fixed: 98.8, min: 14, max: 96, speed: 1.64 },
-  { axis: 'z', fixed: 121.2, min: 14, max: 96, speed: 1.54 },
+  { axis: 'z', fixed: 131.2, min: 14, max: 96, speed: 1.54 },
   { axis: 'z', fixed: 98.8, min: 124, max: 206, speed: 1.48 },
-  { axis: 'z', fixed: 121.2, min: 124, max: 206, speed: 1.66 },
+  { axis: 'z', fixed: 131.2, min: 124, max: 206, speed: 1.66 },
 
   // Sidewalks along z = 110 avenue (fixed at z = 98.8 and z = 121.2, NEVER 110.8!)
   { axis: 'x', fixed: 98.8, min: -96, max: -14, speed: 1.58 },
   { axis: 'x', fixed: 121.2, min: -96, max: -14, speed: 1.64 },
   { axis: 'x', fixed: 98.8, min: 14, max: 96, speed: 1.70 },
   { axis: 'x', fixed: 121.2, min: 14, max: 96, speed: 1.52 },
-  { axis: 'x', fixed: 98.8, min: 124, max: 206, speed: 1.60 },
-  { axis: 'x', fixed: 121.2, min: 124, max: 206, speed: 1.55 },
-  { axis: 'x', fixed: 98.8, min: -206, max: -124, speed: 1.62 },
-  { axis: 'x', fixed: 121.2, min: -206, max: -124, speed: 1.49 },
+  { axis: 'x', fixed: 98.8, min: 134, max: 206, speed: 1.60 },
+  { axis: 'x', fixed: 121.2, min: 134, max: 206, speed: 1.55 },
+  { axis: 'x', fixed: 98.8, min: -206, max: -134, speed: 1.62 },
+  { axis: 'x', fixed: 121.2, min: -206, max: -134, speed: 1.49 },
 
   // Sidewalks along z = -110 avenue (MarkAntalya, 07 Oto Galeri, Eski Sanayi)
   { axis: 'x', fixed: -98.8, min: -96, max: -14, speed: 1.66 },
   { axis: 'x', fixed: -121.2, min: -96, max: -14, speed: 1.54 },
   { axis: 'x', fixed: -98.8, min: 14, max: 96, speed: 1.61 },
   { axis: 'x', fixed: -121.2, min: 14, max: 96, speed: 1.57 },
-  { axis: 'x', fixed: -98.8, min: 124, max: 206, speed: 1.68 },
-  { axis: 'x', fixed: -121.2, min: 124, max: 206, speed: 1.52 },
-  { axis: 'x', fixed: -98.8, min: -206, max: -124, speed: 1.59 },
-  { axis: 'x', fixed: -121.2, min: -206, max: -124, speed: 1.63 },
+  { axis: 'x', fixed: -98.8, min: 134, max: 206, speed: 1.68 },
+  { axis: 'x', fixed: -121.2, min: 134, max: 206, speed: 1.52 },
+  { axis: 'x', fixed: -98.8, min: -206, max: -134, speed: 1.59 },
+  { axis: 'x', fixed: -121.2, min: -206, max: -134, speed: 1.63 },
 
   // Doğu Garajı Kültür & Ticaret Merkezi + Nekropol plaza pedestrians (block x: 124..206, z: -96..-14)
   { axis: 'x', fixed: -24.0, min: 130, max: 202, speed: 1.45 },
@@ -62,7 +62,7 @@ export const CITY_SIDEWALK_PEDESTRIAN_SPECS: PedestrianSidewalkSpec[] = [
   { axis: 'z', fixed: 196.0, min: -92, max: -22, speed: 1.56 },
 
   // Akdeniz Sanayi Sitesi internal yard & sidewalk pedestrians (block x: 124..206, z: -316..-234)
-  { axis: 'x', fixed: -231.2, min: 126, max: 204, speed: 1.50 },
+  { axis: 'x', fixed: -231.2, min: 134, max: 204, speed: 1.50 },
   { axis: 'x', fixed: -275.0, min: 148, max: 202, speed: 1.38 },
   { axis: 'z', fixed: 142.0, min: -308, max: -236, speed: 1.44 },
 
@@ -71,30 +71,30 @@ export const CITY_SIDEWALK_PEDESTRIAN_SPECS: PedestrianSidewalkSpec[] = [
   { axis: 'z', fixed: -28.0, min: -198, max: -130, speed: 1.51 },
 
   // Kepez & Varsak Sanayi + Kardeşler Küçük Esnaf Galeri pedestrians
-  { axis: 'x', fixed: -341.2, min: -316, max: -234, speed: 1.54 },
-  { axis: 'x', fixed: -231.2, min: -206, max: -124, speed: 1.48 },
+  { axis: 'x', fixed: -341.2, min: -316, max: -254, speed: 1.54 },
+  { axis: 'x', fixed: -231.2, min: -206, max: -134, speed: 1.48 },
 
   // Lara & Akdeniz Premier VIP Galeri sidewalks (block x: 234..316, z: 124..206)
-  { axis: 'x', fixed: 208.8, min: 234, max: 316, speed: 1.62 },
-  { axis: 'x', fixed: 231.2, min: 234, max: 316, speed: 1.56 },
-  { axis: 'z', fixed: 231.2, min: 124, max: 206, speed: 1.65 },
+  { axis: 'x', fixed: 208.8, min: 254, max: 316, speed: 1.62 },
+  { axis: 'x', fixed: 231.2, min: 254, max: 316, speed: 1.56 },
+  { axis: 'z', fixed: 228.8, min: 124, max: 206, speed: 1.65 },
   { axis: 'z', fixed: 208.8, min: 124, max: 206, speed: 1.58 },
 
   // Konyaaltı Beach & Sahil Bandı sidewalks (z = 231.2, z = 318.8, z = 341.2)
-  { axis: 'x', fixed: 231.2, min: -316, max: -234, speed: 1.72 },
-  { axis: 'x', fixed: 231.2, min: -206, max: -124, speed: 1.66 },
+  { axis: 'x', fixed: 231.2, min: -316, max: -254, speed: 1.72 },
+  { axis: 'x', fixed: 231.2, min: -206, max: -134, speed: 1.66 },
   { axis: 'x', fixed: 231.2, min: -96, max: -14, speed: 1.60 },
   { axis: 'x', fixed: 231.2, min: 14, max: 96, speed: 1.68 },
-  { axis: 'x', fixed: 318.8, min: -206, max: -124, speed: 1.75 },
-  { axis: 'x', fixed: 341.2, min: -206, max: -124, speed: 1.64 },
-  { axis: 'x', fixed: 318.8, min: 124, max: 206, speed: 1.59 },
-  { axis: 'x', fixed: 341.2, min: 124, max: 206, speed: 1.69 },
+  { axis: 'x', fixed: 318.8, min: -206, max: -134, speed: 1.75 },
+  { axis: 'x', fixed: 341.2, min: -206, max: -134, speed: 1.64 },
+  { axis: 'x', fixed: 318.8, min: 134, max: 206, speed: 1.59 },
+  { axis: 'x', fixed: 341.2, min: 134, max: 206, speed: 1.69 },
 
   // Dokuma, Kepez & Muratpaşa residential site sidewalks
   { axis: 'z', fixed: -208.8, min: -206, max: -124, speed: 1.57 },
-  { axis: 'z', fixed: -231.2, min: -206, max: -124, speed: 1.51 },
+  { axis: 'z', fixed: -228.8, min: -206, max: -124, speed: 1.51 },
   { axis: 'z', fixed: -208.8, min: 14, max: 96, speed: 1.63 },
-  { axis: 'z', fixed: -231.2, min: 14, max: 96, speed: 1.55 },
+  { axis: 'z', fixed: -228.8, min: 14, max: 96, speed: 1.55 },
   { axis: 'x', fixed: -208.8, min: -96, max: -14, speed: 1.61 },
   { axis: 'x', fixed: -231.2, min: 14, max: 96, speed: 1.53 },
 ];
@@ -131,6 +131,7 @@ export function filterNonOverlappingLamps<T extends { x: number; z: number }>(
 export function buildWalledResidentialSitesAndGardens(
   worldGroup: THREE.Group,
   disposables: { geometries: THREE.BufferGeometry[]; materials: THREE.Material[]; textures: THREE.Texture[] },
+  colliders: { minX: number; maxX: number; minZ: number; maxZ: number }[],
 ): void {
   const pillarCapMat = new THREE.MeshStandardMaterial({ color: 0xc27a58, roughness: 0.7 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 });
@@ -164,7 +165,7 @@ export function buildWalledResidentialSitesAndGardens(
   for (let idx = 0; idx < ANTALYA_RESIDENTIAL_SITES.length; idx++) {
     const site = ANTALYA_RESIDENTIAL_SITES[idx];
     const g = new THREE.Group();
-    g.position.set(site.x, 0, site.z);
+    g.position.set(site.x, 0.24, site.z);
 
     const wallMat = new THREE.MeshStandardMaterial({ color: site.wallColor, roughness: 0.85 });
     disposables.materials.push(wallMat);
@@ -272,6 +273,47 @@ export function buildWalledResidentialSitesAndGardens(
     );
     g.add(barrierArm);
 
+    // Apartment block in the rear of the compound, away from its gate and parking.
+    const blockW = 14;
+    const blockD = 12;
+    const blockH = site.hasPool ? 14 : 11;
+    const blockX = gateOnZ ? -W * 0.25 : -gateSign * W * 0.30;
+    const blockZ = gateOnZ ? -gateSign * D * 0.30 : -D * 0.25;
+    const blockMat = new THREE.MeshStandardMaterial({ color: site.wallColor, roughness: 0.8 });
+    const windowMat = new THREE.MeshStandardMaterial({ color: '#47748c', roughness: 0.35, metalness: 0.15 });
+    disposables.materials.push(blockMat, windowMat);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(blockW, blockH, blockD), blockMat);
+    block.position.set(blockX, blockH / 2, blockZ);
+    block.castShadow = true;
+    g.add(block);
+    const addCollider = (x: number, z: number, width: number, depth: number) => {
+      colliders.push({ minX: site.x + x - width / 2, maxX: site.x + x + width / 2,
+        minZ: site.z + z - depth / 2, maxZ: site.z + z + depth / 2 });
+    };
+    addCollider(blockX, blockZ, blockW, blockD);
+    if (gateOnZ) {
+      addCollider(0, -gateSign * halfD, W, 0.45);
+      for (const side of [-1, 1]) {
+        addCollider(side * halfW, 0, 0.45, D);
+        const width = (W - 9) / 2;
+        addCollider(side * (halfW - width / 2), gateSign * halfD, width, 0.45);
+      }
+    } else {
+      addCollider(-gateSign * halfW, 0, 0.45, D);
+      for (const side of [-1, 1]) {
+        addCollider(0, side * halfD, W, 0.45);
+        const depth = (D - 9) / 2;
+        addCollider(gateSign * halfW, side * (halfD - depth / 2), 0.45, depth);
+      }
+    }
+    for (let floor = 0; floor < Math.floor(blockH / 3); floor++) {
+      for (const wx of [-4.5, 0, 4.5]) {
+        const window = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 0.08), windowMat);
+        window.position.set(blockX + wx, 2 + floor * 3, blockZ + blockD / 2 + 0.05);
+        g.add(window);
+      }
+    }
+
     // 5. Swimming Pool (for luxury sites) & Wooden Pergola Kamelya
     if (site.hasPool) {
       const poolX = gateOnZ ? -W * 0.24 : 0;
@@ -323,4 +365,14 @@ export function buildWalledResidentialSitesAndGardens(
 
     worldGroup.add(g);
   }
+}
+
+/** Distribute walkers along each safe route rather than stacking them at its midpoint. */
+export function distributeSidewalkPedestrians(specs: PedestrianSidewalkSpec[], perRoute = 2) {
+  const count = Math.max(1, Math.min(4, Math.floor(perRoute)));
+  return specs.flatMap(spec => Array.from({ length: count }, (_, index) => ({
+    ...spec,
+    pos: spec.min + (spec.max - spec.min) * (index + 1) / (count + 1),
+    targetShopIndex: undefined,
+  })));
 }

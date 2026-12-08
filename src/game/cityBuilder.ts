@@ -1,3 +1,8 @@
+import { buildSafetyPlaces, isSafetyDriveway } from './buildings/publicSafety';
+import { POLICE_STATION, UNDERGROUND_DEALER } from './interactions/security';
+import { buildHospital, HOSPITAL, isHospitalDriveway } from './buildings/hospital';
+import { buildOuterDistricts } from './districts/outerDistrictsBuilder';
+import { getRoadFacing } from './details/roadFacing';
 import * as THREE from 'three';
 import {
   ANTALYA_APARTMENTS,
@@ -3272,7 +3277,7 @@ export function buildAntalyaWorld(renderer: THREE.WebGLRenderer): AntalyaWorldAs
     roughness: 0.92,
     metalness: 0.0,
   });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600), groundMat);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(5600, 5600), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.05;
   ground.receiveShadow = true;
@@ -3546,6 +3551,15 @@ export function buildAntalyaWorld(renderer: THREE.WebGLRenderer): AntalyaWorldAs
       const is5MMigrosBlock = xi === 2 && zi === 6; // (-360..-240, 110..220) 5M Migros AVM!
       const isTerraCityBlock = xi === 6 && zi === 5; // (120..240, 0..110) Lara TerraCity AVM
       const isOtogarBlock = xi === 4 && zi === 2; // (-120..0, -330..-220) Kepez Otogar
+
+      if ([POLICE_STATION, UNDERGROUND_DEALER].some(place => Math.abs(cx - place.x) < 1 && Math.abs(cz - place.z) < 1)) {
+        continue; // Both blocks are built as dedicated facilities below.
+      }
+
+      if (Math.abs(cx - HOSPITAL.x) < 1 && Math.abs(cz - HOSPITAL.z) < 1) {
+        worldGroup.add(buildHospital(colliders, disposables));
+        continue;
+      }
 
       if (isMarkAntalyaBlock) {
         const mallDef = ANTALYA_MALLS[0];
@@ -4427,13 +4441,27 @@ export function buildAntalyaWorld(renderer: THREE.WebGLRenderer): AntalyaWorldAs
   // 5. Off-Road Expanded 07 Akaryakıt Fuel Station Complexes + Düden Coastal Waterfall Landmark
   for (const fs of FUEL_STATIONS) {
     const station = buildExpandedFuelStationLot(maxAniso);
-    station.position.set(fs.x, 0.02, fs.z);
+    station.position.set(fs.x, 0.24, fs.z);
+    const facing = getRoadFacing(fs);
+    station.rotation.y = facing.rotation;
+    // Extend the local +Z entrance to the edge of the nearest road.
+    const length = Math.max(0, facing.distance - ROAD_WIDTH / 2 - 22);
+    if (length > 0) {
+      const geometry = new THREE.BoxGeometry(18, 0.15, length + 1);
+      const material = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.85 });
+      disposables.push(geometry, material);
+      const connection = new THREE.Mesh(geometry, material);
+      connection.position.set(0, 0.075, 22 + length / 2);
+      station.add(connection);
+    }
     worldGroup.add(station);
+    // Rotate the market footprint together with the station.
+    const corners = [[-13.4, -13.8], [7.2, -13.8], [-13.4, -6.8], [7.2, -6.8]]
+      .map(([x, z]) => ({ x: fs.x + x * Math.cos(facing.rotation) + z * Math.sin(facing.rotation),
+                          z: fs.z - x * Math.sin(facing.rotation) + z * Math.cos(facing.rotation) }));
     colliders.push({
-      minX: fs.x - 13.4,
-      maxX: fs.x + 7.2,
-      minZ: fs.z - 13.8,
-      maxZ: fs.z - 6.8,
+      minX: Math.min(...corners.map((p) => p.x)), maxX: Math.max(...corners.map((p) => p.x)),
+      minZ: Math.min(...corners.map((p) => p.z)), maxZ: Math.max(...corners.map((p) => p.z)),
     });
   }
 
@@ -4462,6 +4490,10 @@ export function buildAntalyaWorld(renderer: THREE.WebGLRenderer): AntalyaWorldAs
     }
   }
 
+  // Keep the ambulance/vehicle driveway unobstructed by roadside furniture.
+  for (let i = palmPositions.length - 1; i >= 0; i--) {
+    if (isHospitalDriveway(palmPositions[i][0], palmPositions[i][1]) || isSafetyDriveway(palmPositions[i][0], palmPositions[i][1])) palmPositions.splice(i, 1);
+  }
   const trunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 6.4, 7);
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#8C6239', roughness: 0.92 });
   const frondGeo = new THREE.BoxGeometry(0.64, 0.14, 3.2);
@@ -4526,8 +4558,13 @@ export function buildAntalyaWorld(renderer: THREE.WebGLRenderer): AntalyaWorldAs
       }
     }
   }
-  const palmObjs = palmPositions.map(([x, z]) => ({ x, z }));
-  const filteredLamps = filterNonOverlappingLamps(rawLampObjs, palmObjs, 4.8);
+  const treePositions = [
+    ...palmPositions.map(([x, z]) => ({ x, z })),
+    ...cypressPositions.map(([x, z]) => ({ x, z })),
+    ...citrusTreePositions.map(([x, z]) => ({ x, z })),
+  ];
+  const filteredLamps = filterNonOverlappingLamps(rawLampObjs, treePositions, 4.8)
+    .filter(lamp => !isHospitalDriveway(lamp.x, lamp.z) && !isSafetyDriveway(lamp.x, lamp.z));
   const lampPositions: Array<[number, number]> = filteredLamps.map((l) => [l.x, l.z]);
 
   const poleGeo = new THREE.CylinderGeometry(0.1, 0.15, 6.8, 6);
@@ -4582,19 +4619,21 @@ export function buildAntalyaWorld(renderer: THREE.WebGLRenderer): AntalyaWorldAs
   worldGroup.add(poleInst, bulbInst, poolInst);
 
   // 8. Phase 2 Signature Antalya Scenic & Historic Landmarks (Kaleiçi Yat Limanı, Konyaaltı Varyant, Kepez Düden Şelalesi)
+  buildSafetyPlaces(worldGroup, disposables, colliders);
   buildPhase2AntalyaLandmarks(worldGroup);
 
   // 9. Phase 3 Outer Antalya District Terminals & Intercity Hubs (Kemer/Kumluca D400, Serik/Alanya D400, Korkuteli/Çubuk Beli D650)
   buildPhase3OuterDistrictTerminals(worldGroup);
+  buildOuterDistricts(worldGroup, disposables, colliders);
 
   // 10. Step 1 Overhaul: 3 Multi-Shop Sanayi Complexes, 3 Multi-Tier Auto Galleries & 8 Walled Residential Gated Communities (Siteler)
-  buildMultiShopSanayiComplexes(worldGroup, maxAniso, disposables);
+  buildMultiShopSanayiComplexes(worldGroup, maxAniso, disposables, colliders);
   buildAdditionalAutoGalleries(worldGroup, maxAniso, disposables);
   buildWalledResidentialSitesAndGardens(worldGroup, {
     geometries: disposables as unknown as THREE.BufferGeometry[],
     materials: disposables as unknown as THREE.Material[],
     textures: disposables as unknown as THREE.Texture[],
-  });
+  }, colliders);
 
   return {
     worldGroup,

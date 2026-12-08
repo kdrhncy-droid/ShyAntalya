@@ -1,3 +1,4 @@
+import { buildExteriorDriver } from './vehicles/exteriorDriver';
 import * as THREE from 'three';
 import { VEHICLE_MAP } from './antalyaData';
 import { TrafficVehicleType, VehicleId } from './types';
@@ -366,7 +367,7 @@ function createInstrumentClusterTexture(vehicleId: VehicleId): THREE.CanvasTextu
       ? '125CC'
       : vehicleId === 'moto_maxi'
       ? 'MAXI 250'
-      : 'NPR 07';
+      : vehicleId === 'hatchback' ? 'HATCH' : vehicleId === 'suv' ? 'SUV' : 'NPR 07';
   ctx.fillText(badge, 256, 186);
 
   // Fuel & temp mini bars
@@ -631,7 +632,7 @@ function buildCockpitInterior(
   const isSahin = vehicleId === 'sahin';
   const isDoblo = vehicleId === 'doblo';
   const isTruck = vehicleId === 'kamyonet';
-  const isHighCab = !isSahin;
+  const isHighCab = !isSahin && vehicleId !== 'hatchback';
 
   const cabW = isTruck ? 1.94 : vehicleId === 'panelvan' ? 1.84 : isDoblo ? 1.72 : 1.66;
   const halfW = cabW * 0.5;
@@ -642,8 +643,8 @@ function buildCockpitInterior(
   const eyeLocalPos = new THREE.Vector3(eyeX, eyeY, eyeZ);
 
   // Per-vehicle authentic cabin color palettes
-  const dashColor = isSahin ? '#1F2127' : isDoblo ? '#202632' : isTruck ? '#1C2026' : '#252B36';
-  const trimColor = isSahin ? '#6B3E26' : isDoblo ? '#64748B' : isTruck ? '#CA8A04' : '#3B4252';
+  const dashColor = isSahin ? '#1F2127' : isDoblo ? '#202632' : isTruck ? '#1C2026' : vehicleId === 'hatchback' ? '#30353b' : vehicleId === 'suv' ? '#1c2734' : '#252B36';
+  const trimColor = isSahin ? '#6B3E26' : isDoblo ? '#64748B' : isTruck ? '#CA8A04' : vehicleId === 'hatchback' ? '#ae3d32' : vehicleId === 'suv' ? '#9c8c72' : '#3B4252';
   const seatColor = isSahin ? '#5C5549' : isDoblo ? '#2B3445' : isTruck ? '#232830' : '#2E3440';
   const roofColor = isSahin ? '#D6CFC2' : '#CBD5E1';
 
@@ -1055,6 +1056,7 @@ function buildCockpitInterior(
     mirrorHousing.position.set(sx * (halfW + 0.2), baseY + 0.38, -0.54);
     group.add(mirrorHousing);
     const mirrorFace = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.1), mirrorGlassMat);
+    mirrorFace.name = sx < 0 ? 'live-mirror-left' : 'live-mirror-right';
     mirrorFace.position.set(sx * (halfW + 0.2), baseY + 0.38, -0.508);
     mirrorFace.rotation.y = -sx * 0.18;
     group.add(mirrorFace);
@@ -1113,6 +1115,7 @@ function buildCockpitInterior(
   rvFrame.position.set(0, baseY + 0.84, -0.45);
   group.add(rvFrame);
   const rvGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.235, 0.058), mirrorGlassMat);
+  rvGlass.name = 'live-mirror-center';
   rvGlass.position.set(0, baseY + 0.84, -0.436);
   group.add(rvGlass);
 
@@ -1301,6 +1304,7 @@ function buildMotorcycleCockpit(
     steeringWheelPivot.add(mShell);
 
     const mFace = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.068), mirrorGlassMat);
+    mFace.name = sx < 0 ? 'live-mirror-left' : 'live-mirror-right';
     mFace.position.set(sx * 0.33, 0.21, 0.027);
     mFace.rotation.y = -sx * 0.16;
     steeringWheelPivot.add(mFace);
@@ -1771,9 +1775,12 @@ export function buildPlayerVehicle(
     metalness: 0.22,
   });
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: customTintHex || '#172234',
+    color: customTintHex || '#668ca1',
     roughness: 0.08,
-    metalness: 0.65,
+    metalness: 0.15,
+    transparent: true,
+    opacity: customTintHex ? 0.62 : 0.35,
+    depthWrite: false,
     clearcoat: 0.7,
   });
   const trimMat = new THREE.MeshStandardMaterial({
@@ -1860,7 +1867,7 @@ export function buildPlayerVehicle(
   // Hinged Driver's Left Door (swings open smoothly on exit/enter!)
   const driverDoorPivot = new THREE.Group();
   const doorLen = vehicleId === 'sahin' ? 1.06 : 1.12;
-  const doorH = vehicleId === 'sahin' ? 0.62 : 0.76;
+  const doorH = vehicleId === 'sahin' || vehicleId === 'hatchback' ? 0.62 : 0.76;
   const doorZFront = vehicleId === 'kamyonet' ? -2.42 : -0.78;
   driverDoorPivot.position.set(-def.width * 0.5, wheelRadius + 0.14, doorZFront);
 
@@ -1910,10 +1917,13 @@ export function buildPlayerVehicle(
     chassisGroup.add(trunk);
 
     // Cabin greenhouse (hidden in POV so cockpit shows cleanly)
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.56, 1.94), bodyMat);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.56, 1.94), glassMat);
     cabin.position.set(0, wheelRadius + 0.94, 0.16);
     cabin.castShadow = true;
     exteriorCabinGroup.add(cabin);
+    const cabinRoof = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.09, 1.94), bodyMat);
+    cabinRoof.position.set(0, wheelRadius + 1.24, 0.16);
+    exteriorCabinGroup.add(cabinRoof);
 
     const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.52, 0.1), glassMat);
     windshield.position.set(0, wheelRadius + 0.9, -0.79);
@@ -1984,10 +1994,13 @@ export function buildPlayerVehicle(
     lowerBody.position.set(0, wheelRadius + 0.46, 0.54);
     exteriorCabinGroup.add(lowerBody);
 
-    const cargoRoof = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.78, 3.15), bodyMat);
-    cargoRoof.position.set(0, wheelRadius + 1.2, 0.54);
+    const cargoRoof = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.78, 2.05), bodyMat);
+    cargoRoof.position.set(0, wheelRadius + 1.2, 1.09);
     cargoRoof.castShadow = true;
     exteriorCabinGroup.add(cargoRoof);
+    const frontRoof = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.09, 1.1), bodyMat);
+    frontRoof.position.set(0, wheelRadius + 1.61, -0.48);
+    exteriorCabinGroup.add(frontRoof);
 
     const ws = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.68, 0.1), glassMat);
     ws.position.set(0, wheelRadius + 1.16, -1.06);
@@ -2024,10 +2037,15 @@ export function buildPlayerVehicle(
     hood.castShadow = true;
     chassisGroup.add(hood);
 
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.08, 1.82, 4.18), bodyMat);
-    hull.position.set(0, wheelRadius + 1.06, 0.48);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.85, 4.18), bodyMat);
+    hull.position.set(0, wheelRadius + 0.57, 0.48);
     hull.castShadow = true;
     exteriorCabinGroup.add(hull);
+    const cargoUpper = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.97, 2.65), bodyMat);
+    cargoUpper.position.set(0, wheelRadius + 1.48, 1.25);
+    const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.1, 1.55), bodyMat);
+    cabRoof.position.set(0, wheelRadius + 1.98, -0.92);
+    exteriorCabinGroup.add(cargoUpper, cabRoof);
 
     const ws = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.8, 0.12), glassMat);
     ws.position.set(0, wheelRadius + 1.4, -1.58);
@@ -2049,12 +2067,37 @@ export function buildPlayerVehicle(
     const rightMirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.16), trimMat);
     rightMirror.position.set(1.18, wheelRadius + 1.24, -1.42);
     chassisGroup.add(rightMirror);
+  } else if (vehicleId === 'hatchback' || vehicleId === 'suv') {
+    const suv = vehicleId === 'suv';
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(def.width - 0.08, suv ? 0.72 : 0.56, def.length - 0.3), bodyMat);
+    lower.position.set(0, wheelRadius + (suv ? 0.48 : 0.37), 0);
+    lower.castShadow = true; exteriorCabinGroup.add(lower);
+    const roofY = wheelRadius + (suv ? 1.48 : 1.18);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(def.width - 0.22, suv ? 0.70 : 0.56, 2.0), glassMat);
+    cabin.position.set(0, roofY - 0.35, 0.10); exteriorCabinGroup.add(cabin);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(def.width - 0.22, 0.10, 2.0), bodyMat);
+    roof.position.set(0, roofY, 0.10); exteriorCabinGroup.add(roof);
+    for (const side of [-1, 1]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, suv ? 0.72 : 0.58, 0.12), trimMat);
+      pillar.position.set(side * (def.width / 2 - 0.1), roofY - 0.35, 0.25); exteriorCabinGroup.add(pillar);
+      if (suv) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.10, 1.9), trimMat);
+        rail.position.set(side * 0.72, roofY + 0.10, 0.10); exteriorCabinGroup.add(rail);
+      }
+    }
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(def.width * 0.62, 0.22, 0.08), trimMat);
+    grille.position.set(0, wheelRadius + 0.45, -def.length / 2 + 0.12); chassisGroup.add(grille);
   } else {
     // 4. NPR KAMYONET '24 — Flat-nose Turkish box truck
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.66, 1.76), bodyMat);
-    cab.position.set(0, wheelRadius + 0.98, -2.04);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.75, 1.76), bodyMat);
+    cab.position.set(0, wheelRadius + 0.52, -2.04);
     cab.castShadow = true;
     exteriorCabinGroup.add(cab);
+    const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.12, 1.76), bodyMat);
+    cabRoof.position.set(0, wheelRadius + 1.85, -2.04);
+    const rearCab = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.0, 0.12), bodyMat);
+    rearCab.position.set(0, wheelRadius + 1.3, -1.2);
+    exteriorCabinGroup.add(cabRoof, rearCab);
 
     const deflector = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.62, 1.24), bodyMat);
     deflector.position.set(0, wheelRadius + 1.98, -1.78);
@@ -2228,6 +2271,9 @@ export function buildPlayerVehicle(
     else rearWheels.push(pivot);
   }
 
+  const riderGroup = buildExteriorDriver(vehicleId, wheelRadius, disposables);
+  chassisGroup.add(riderGroup);
+
   // Build Full 3D POV Cockpit Interior inside chassisGroup!
   const cockpit = buildCockpitInterior(vehicleId, wheelRadius, bodyHex, disposables);
   chassisGroup.add(cockpit.group);
@@ -2236,6 +2282,7 @@ export function buildPlayerVehicle(
     group,
     chassisGroup,
     exteriorCabinGroup,
+    riderGroup,
     driverDoorPivot,
     cockpit,
     isMotorcycle: false,

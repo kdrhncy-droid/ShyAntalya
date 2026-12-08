@@ -1,0 +1,26 @@
+water initially: Sırt Çantası
+1 / 20
+Telefon
+×1
+map gallery/sanayi/dogu: [
+  [ 'Kardeşler Oto', true ],
+  [ 'Akdeniz Sanayi', true ],
+  [ 'Doğu Garajı', true ]
+]
+route notice: true
+map closed: true
+canvas: 1
+page errors: []
+
+Canlı ayna WebGL hedefi: piksel [53, 121, 189, 255]; malzeme bağlı, araç görünürlüğü ve render hedefi geri yüklendi.
+Rehber kaydı/silme/yeniden yükleme: başarılı. Sayfa hatası: yok.
+Telefonun ön ve arka kamera görüntüleri farklı; PNG indirme başarılı. Yaya ön kamerasında oyuncu görülüyor.
+Yerel akışta fotoğraf gönderisi, beğeni, yorum, kayıt sonrası yeniden yükleme ve silme başarılı; sayfa hatası yok.
+Simüle kaza olayı: yaralanma kalıcı, uzaktayken tedavi engeli ve hastane rotası başarılı; sayfa hatası yok. Fiili trafik çarpışması bu tarayıcı testinde otomatik olarak oluşturulmadı.
+Hastane: oyun dünyasında bina oluşturuldu ve girişte çarpışma engeli olmadığı denetlendi; sayfa hatası yok.
+Polis: klavyeyle yaya devriyesine gidildi. Yasaklı eşya örneğinde otomatik sorgulama, arama, çantadan el koyma ve yeniden yüklemede kayıt doğrulandı. Ayrı ruhsatlı silah örneğinde arama temiz sonuçlandı. Test envanterleri izole tarayıcı kaydına önceden eklendi.
+Not: ilk paralel deneme düşük kare hızında hedefe yeterince yaklaşamadı; iyileştirilmiş test ile seri tekrar geçti.
+Harita: şehir görünümü boyutu, Kaş seçimi, bölgesel oyuncu/hedef/rota, hastane, karakol ve benzinlik seçimi doğrulandı; sayfa hatası yok. İlk denemede SVG tıklama alanı problemi saptandı ve düzeltildi; ardından tekrar geçti.
+
+Son tekrar (yeraltı işi eklendikten sonra): test:browser ve test:map başarılı. Yeraltı işi arayüzü ve uçtan uca teslimatı Chromium'da henüz test edilmedi; kuralları birim testlerinde doğrulandı.
+Son ek: test:social-live ve test:underground başarılı. Riskli iş kaydı test tarafından hazırlandı; satıcıdan hedefe gerçek yolculuk test edilmedi. Kurgu yayın internet üzerinden video göndermiyor.

@@ -20,6 +20,7 @@ interface ShopCatalogModalProps {
   heldItem: HeldItemId | null;
   heldItemUses: number;
   onBuyProduct: (productId: HeldItemId) => void;
+  onBuyToBackpack: (productId: HeldItemId) => void;
   onWorkShift: (shopId: ShopId) => void;
   onClose: () => void;
 }
@@ -33,6 +34,7 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
   heldItem,
   heldItemUses,
   onBuyProduct,
+  onBuyToBackpack,
   onWorkShift,
   onClose,
 }) => {
@@ -196,6 +198,10 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
                     </div>
                   </div>
 
+                  <div className="flex flex-col gap-1">
+                  <button type="button" disabled={!canAfford} data-testid={`buy-to-backpack-${item.id}`}
+                    onClick={() => onBuyToBackpack(item.id)}
+                    className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-700 text-white disabled:opacity-40">Çantaya · {formatMoneyTL(item.priceTL)}</button>
                   <button
                     type="button"
                     disabled={!canAfford}
@@ -206,8 +212,9 @@ export const ShopCatalogModal: React.FC<ShopCatalogModalProps> = ({
                         : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                     }`}
                   >
-                    {formatMoneyTL(item.priceTL)}
+                    Hemen · {formatMoneyTL(item.priceTL)}
                   </button>
+                  </div>
                 </div>
               );
             })

@@ -36,9 +36,9 @@ export const CITY_BOUNDS = {
 } as const;
 
 export const HIGHWAY_WORLD_BOUNDS = {
-  minX: -1200,
-  maxX: 1200,
-  minZ: -1100,
+  minX: -2460,
+  maxX: 2460,
+  minZ: -2260,
   maxZ: 568,
 } as const;
 
@@ -891,6 +891,20 @@ export const VEHICLES: VehicleDefinition[] = [
     height: 2.42,
   },
   {
+    id: 'hatchback', vehicleKind: 'car', name: "Akdeniz Hatchback '18",
+    subtitle: 'Kompakt şehir otomobili · ekonomik hatchback', plate: '07 HTB 218',
+    price: 7200, bodyColor: '#dc2626', accentColor: '#1e293b', baseTopSpeedKmh: 158,
+    baseAcceleration: 10.2, baseCargoM3: 1.0, baseFuelLiters: 48, baseFragilityProtect: 70,
+    length: 4.05, width: 1.78, height: 1.52,
+  },
+  {
+    id: 'suv', vehicleKind: 'car', name: "Toros SUV '23",
+    subtitle: 'Yüksek oturma pozisyonu · geniş aile SUV', plate: '07 SUV 723',
+    price: 18500, bodyColor: '#334155', accentColor: '#cbd5e1', baseTopSpeedKmh: 162,
+    baseAcceleration: 9.4, baseCargoM3: 2.5, baseFuelLiters: 68, baseFragilityProtect: 83,
+    length: 4.75, width: 1.98, height: 1.8,
+  },
+  {
     id: 'kamyonet',
     vehicleKind: 'car',
     name: "NPR Kamyonet '24",
@@ -1476,7 +1490,7 @@ export const AUTO_SHOWROOM: AutoShowroomLocation = {
   tier: 'mid',
   priceMultiplier: 1.0,
   maxBargainDiscountPct: 15,
-  availableVehicles: ['sahin', 'moto_scooter', 'doblo', 'moto_maxi', 'panelvan', 'kamyonet'],
+  availableVehicles: ['sahin', 'moto_scooter', 'doblo', 'moto_maxi', 'panelvan', 'kamyonet', 'hatchback', 'suv'],
   district: 'lara',
   address: '100. Yıl & Gazi Blv. Kavşağı, Lara Girişi',
   x: 156,
@@ -1506,7 +1520,7 @@ export const HIGHWAY_CORRIDORS: HighwayCorridor[] = [
     destinations: 'BELDİBİ · GÖYNÜK · KEMER · KUMLUCA · KAŞ',
     speedLimitKmh: 110,
     restStopName: 'Beldibi Sahil Dinlenme Tesisi',
-    bounds: { minX: -1180, maxX: -608, minZ: 205, maxZ: 235 },
+    bounds: { minX: -2460, maxX: -608, minZ: 205, maxZ: 235 },
     restStopPos: { x: -880, z: 196 },
     terminalPos: { x: -1110, z: 220 },
   },
@@ -1517,7 +1531,7 @@ export const HIGHWAY_CORRIDORS: HighwayCorridor[] = [
     destinations: 'AKSU · SERİK · BELEK · MANAVGAT · ALANYA',
     speedLimitKmh: 110,
     restStopName: 'Serik Köfteci & Otoyol Dinlenme Tesisi',
-    bounds: { minX: 608, maxX: 1180, minZ: -125, maxZ: -95 },
+    bounds: { minX: 608, maxX: 2460, minZ: -125, maxZ: -95 },
     restStopPos: { x: 880, z: -134 },
     terminalPos: { x: 1110, z: -110 },
   },
@@ -1528,7 +1542,7 @@ export const HIGHWAY_CORRIDORS: HighwayCorridor[] = [
     destinations: 'KEPEZ ÜSTÜ · ÇUBUK BELİ · BURDUR · ISPARTA',
     speedLimitKmh: 110,
     restStopName: 'Kepez Seyir & Çubuk Beli Mola Tesisi',
-    bounds: { minX: -15, maxX: 15, minZ: -1080, maxZ: -558 },
+    bounds: { minX: -15, maxX: 15, minZ: -2260, maxZ: -558 },
     restStopPos: { x: 24, z: -830 },
     terminalPos: { x: 0, z: -1020 },
   },

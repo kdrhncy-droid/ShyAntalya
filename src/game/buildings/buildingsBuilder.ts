@@ -238,8 +238,9 @@ export function buildAuthenticDoguGarajiComplex(
   nekropolFrame.position.set(14, 4.8, 5);
   g.add(nekropolFrame);
 
-  const nekropolGlass = new THREE.Mesh(new THREE.BoxGeometry(12.8, 4.6, 14.8), glassDomeMat);
-  nekropolGlass.position.set(14, 2.4, 5);
+  const nekropolGlass = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), glassDomeMat);
+  nekropolGlass.scale.set(6.4, 4.6, 7.4);
+  nekropolGlass.position.set(14, 0.4, 5);
   g.add(nekropolGlass);
 
   for (const [cx, cz] of [
@@ -269,6 +270,18 @@ export function buildAuthenticDoguGarajiComplex(
     roofStripe.position.y = 2.4;
     bus.add(body, roofStripe);
     g.add(bus);
+  }
+
+  // AntRay platform at the avenue edge, with a canopy and platform name.
+  const tramPlatform = new THREE.Mesh(new THREE.BoxGeometry(5, 0.35, 23), plazaMat);
+  tramPlatform.position.set(35, 0.18, 0);
+  const tramRoof = new THREE.Mesh(new THREE.BoxGeometry(5, 0.35, 16), steelMat);
+  tramRoof.position.set(35, 3.8, 0);
+  g.add(tramPlatform, tramRoof);
+  for (const z of [-6, 6]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.8, 0.25), steelMat);
+    post.position.set(33, 1.9, z);
+    g.add(post);
   }
 
   // 5. Illuminated Main complex signs
@@ -308,7 +321,8 @@ export function buildAuthenticDoguGarajiComplex(
 export function buildMultiShopSanayiComplexes(
   worldGroup: THREE.Group,
   maxAniso: number,
-  disposables: Array<{ dispose: () => void }>
+  disposables: Array<{ dispose: () => void }>,
+  colliders: { minX: number; maxX: number; minZ: number; maxZ: number }[],
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'AntalyaMultiShopSanayiComplexes';
@@ -356,11 +370,21 @@ export function buildMultiShopSanayiComplexes(
       offsetZ: 18,
       carColor: 0xe11d48,
     },
+    {
+      title: 'CEMAL USTA MOTOR & MEKANİK',
+      subtitle: 'MOTOR · FREN · ŞANZIMAN',
+      bg: '#78350F', accent: '#FBBF24', offsetX: -24, offsetZ: -22, carColor: 0x64748b,
+    },
+    {
+      title: '07 MODİFİYE & OTO KUAFÖR',
+      subtitle: 'MODİFİYE · KÖPÜKLÜ YIKAMA',
+      bg: '#164E63', accent: '#67E8F9', offsetX: 24, offsetZ: -22, carColor: 0x8b5cf6,
+    },
   ];
 
   for (const complex of ANTALYA_SANAYI_COMPLEXES) {
     const cg = new THREE.Group();
-    cg.position.set(complex.x, 0.06, complex.z);
+    cg.position.set(complex.x, 0.24, complex.z);
 
     // Wide Asphalt Internal Sanayi Street & Driveway connecting North-South to the avenues
     const streetApron = new THREE.Mesh(new THREE.BoxGeometry(72, 0.14, 96), asphaltMat);
@@ -395,7 +419,7 @@ export function buildMultiShopSanayiComplexes(
       cg.add(post);
     }
 
-    // Build the 4 flanking specialist Sanayi workshop buildings around the courtyard
+    // Six specialist workshops face the central vehicle lane.
     for (const sb of subShopBlocks) {
       const bldg = new THREE.Group();
       bldg.position.set(sb.offsetX, 0.12, sb.offsetZ);
@@ -461,6 +485,25 @@ export function buildMultiShopSanayiComplexes(
       toolChest.position.set(6.0, 0.75, 4.2);
       bldg.add(toolChest);
 
+      // A mechanic stands alongside each repair bay.
+      const mechanic = new THREE.Group();
+      const workwear = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.8 });
+      const skin = new THREE.MeshStandardMaterial({ color: '#d9a077', roughness: 0.85 });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.4), workwear);
+      torso.position.y = 1.15;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 8, 6), skin);
+      head.position.y = 1.95;
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.75, 0.35), workwear);
+      legs.position.y = 0.38;
+      mechanic.add(torso, head, legs);
+      mechanic.position.set(3.5, 0, 5);
+      bldg.add(mechanic);
+      disposables.push(workwear, skin);
+
+      // The building body is solid; the central lane remains open.
+      const shellX = complex.x + sb.offsetX + (sb.offsetX < 0 ? -2 : 2);
+      colliders.push({ minX: shellX - 5, maxX: shellX + 5,
+        minZ: complex.z + sb.offsetZ - 7.5, maxZ: complex.z + sb.offsetZ + 7.5 });
       cg.add(bldg);
     }
 
@@ -524,14 +567,14 @@ export function buildAdditionalAutoGalleries(
 
   // 0. Road-Connected Asphalt Driveway for Main 07 Oto Galeri (156, -80 -> road z = -110)
   const mainGalleryDriveway = new THREE.Mesh(new THREE.BoxGeometry(22, 0.15, 28), asphaltMat);
-  mainGalleryDriveway.position.set(156, 0.08, -94);
+  mainGalleryDriveway.position.set(156, 0.32, -94);
   mainGalleryDriveway.receiveShadow = true;
   group.add(mainGalleryDriveway);
 
   // 1. KÜÇÜK ESNAF OTO GALERİSİ (Kardeşler Oto Alım-Satım, x = -165, z = -248, facing +Z road z = -220)
   const esnafDef = ANTALYA_AUTO_GALLERIES[1];
   const esnafGroup = new THREE.Group();
-  esnafGroup.position.set(esnafDef.x, 0.08, esnafDef.z);
+  esnafGroup.position.set(esnafDef.x, 0.24, esnafDef.z);
   esnafGroup.rotation.y = esnafDef.facingRotY;
 
   const esnafLot = new THREE.Mesh(new THREE.BoxGeometry(28, 0.16, 42), asphaltMat);
@@ -595,7 +638,7 @@ export function buildAdditionalAutoGalleries(
   // 2. BÜYÜK LÜKS & VIP SHOWROOM PLAZA (Akdeniz Premier Motors, x = 275, z = 192, facing +Z road z = 220)
   const vipDef = ANTALYA_AUTO_GALLERIES[2];
   const vipGroup = new THREE.Group();
-  vipGroup.position.set(vipDef.x, 0.08, vipDef.z);
+  vipGroup.position.set(vipDef.x, 0.24, vipDef.z);
   vipGroup.rotation.y = vipDef.facingRotY;
 
   const vipLot = new THREE.Mesh(new THREE.BoxGeometry(38, 0.16, 44), asphaltMat);

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { soundEngine } from '../game/audio';
+import { requestHorn } from '../game/interactions/horn';
 import { ControlInputs, ControlScheme } from '../game/types';
 
 interface SteeringControlsProps {
@@ -68,7 +68,7 @@ export const SteeringControls: React.FC<SteeringControlsProps> = ({
             viewBox="0 0 120 120"
             className="w-24 h-24 sm:w-28 sm:h-28"
             style={{
-              transform: `rotate(${wheelAngle * 130}deg)`,
+              transform: `rotate(${wheelAngle * 450}deg)`,
               transition: draggingRef.current ? 'none' : 'transform 140ms ease-out',
             }}
           >
@@ -102,9 +102,9 @@ export const SteeringControls: React.FC<SteeringControlsProps> = ({
           aria-label="Korna Çal"
           onClick={(e) => {
             e.currentTarget.blur();
-            soundEngine.playHorn();
+            requestHorn();
           }}
-          className="hidden sm:flex w-11 h-11 rounded-full bg-[#11141B]/90 active:bg-amber-500 border border-white/15 items-center justify-center text-xs font-bold text-slate-200 cursor-pointer"
+          className="flex w-11 h-11 rounded-full bg-[#11141B]/90 active:bg-amber-500 border border-white/15 items-center justify-center text-xs font-bold text-slate-200 cursor-pointer"
         >
           H
         </button>
@@ -175,6 +175,8 @@ export const SteeringControls: React.FC<SteeringControlsProps> = ({
             }}
           />
         </div>
+        {!isOnFoot && <button type="button" aria-label="Korna Çal" onClick={requestHorn}
+          className="w-11 h-11 rounded-full bg-[#11141B]/90 border border-white/15 text-white">H</button>}
       </div>
     );
   }
@@ -215,9 +217,9 @@ export const SteeringControls: React.FC<SteeringControlsProps> = ({
           aria-label="Korna Çal"
           onClick={(e) => {
             e.currentTarget.blur();
-            soundEngine.playHorn();
+            requestHorn();
           }}
-          className="hidden sm:flex w-11 h-11 rounded-full bg-[#11141B]/90 active:bg-amber-500 border border-white/15 items-center justify-center text-xs font-bold text-slate-200 cursor-pointer"
+          className="flex w-11 h-11 rounded-full bg-[#11141B]/90 active:bg-amber-500 border border-white/15 items-center justify-center text-xs font-bold text-slate-200 cursor-pointer"
         >
           H
         </button>

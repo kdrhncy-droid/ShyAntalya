@@ -257,34 +257,23 @@ class SoundEngine {
     osc.stop(now + 0.055);
   }
 
-  public playGearShift() {
+  public playGearShift(direction: 'up' | 'down' = 'up') {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Two-part mechanical synchromesh gate clunk
-    const clunk = ctx.createOscillator();
-    const g1 = ctx.createGain();
-    clunk.type = 'triangle';
-    clunk.frequency.setValueAtTime(240, now);
-    clunk.frequency.exponentialRampToValueAtTime(92, now + 0.07);
-    g1.gain.setValueAtTime(0.11, now);
-    g1.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-    clunk.connect(g1);
-    g1.connect(ctx.destination);
-    clunk.start(now);
-    clunk.stop(now + 0.085);
-
-    const notch = ctx.createOscillator();
-    const g2 = ctx.createGain();
-    notch.type = 'square';
-    notch.frequency.setValueAtTime(620, now + 0.055);
-    notch.frequency.exponentialRampToValueAtTime(280, now + 0.11);
-    g2.gain.setValueAtTime(0.045, now + 0.055);
-    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.115);
-    notch.connect(g2);
-    g2.connect(ctx.destination);
-    notch.start(now + 0.055);
-    notch.stop(now + 0.12);
+    // Soft, short mechanical engagement instead of a loud square-wave beep.
+    const click = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    click.type = 'triangle';
+    click.frequency.setValueAtTime(direction === 'up' ? 210 : 165, now);
+    click.frequency.exponentialRampToValueAtTime(75, now + 0.075);
+    filter.type = 'lowpass'; filter.frequency.value = 650;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    click.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    click.start(now); click.stop(now + 0.095);
   }
 
   public playSwitchClick() {

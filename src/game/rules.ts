@@ -1,3 +1,10 @@
+import { initialUnderground, normalizeUnderground } from './jobs/underground';
+import { initialSecurity, normalizeSecurity } from './interactions/security';
+import { initialInjuryState, normalizeInjuryState } from './interactions/accidents';
+import { createSocialState, normalizeSocial } from './phone/social';
+import { createPhoneState, normalizePhone } from './phone/contacts';
+import { createInventory, normalizeInventory } from './inventory/inventory';
+import { findRegionalRoadPath } from './navigation/regionalRoute';
 import {
   APARTMENT_MAP,
   CAREER_JOBS,
@@ -142,6 +149,11 @@ export const UPGRADE_CONFIG: Record<
 export function createInitialCompanyState(): CompanyState {
   return {
     name: '07 Akdeniz Ekspres',
+    phone: createPhoneState(),
+    social: createSocialState(),
+    injury: initialInjuryState(),
+    security: initialSecurity(),
+    underground: initialUnderground(),
     activeCareer: 'unemployed',
     appliedCareers: [],
     money: 50000,
@@ -161,6 +173,8 @@ export function createInitialCompanyState(): CompanyState {
       moto_maxi: createEmptyUpgrades(),
       panelvan: createEmptyUpgrades(),
       kamyonet: createEmptyUpgrades(),
+      hatchback: createEmptyUpgrades(),
+      suv: createEmptyUpgrades(),
     },
     customPaintByVehicle: {},
     customRimByVehicle: {},
@@ -173,6 +187,8 @@ export function createInitialCompanyState(): CompanyState {
       moto_maxi: 100,
       panelvan: 100,
       kamyonet: 100,
+      hatchback: 100,
+      suv: 100,
     },
     vehicleDirtByVehicle: {
       sahin: 0,
@@ -181,8 +197,11 @@ export function createInitialCompanyState(): CompanyState {
       moto_maxi: 0,
       panelvan: 0,
       kamyonet: 0,
+      hatchback: 0,
+      suv: 0,
     },
     negotiatedVehicleDiscounts: {},
+    inventory: createInventory(),
     currentFuelL: VEHICLE_MAP.sahin.baseFuelLiters,
     drivers: INITIAL_DRIVERS.map((d) => ({ ...d })),
     messages: INITIAL_MESSAGES.map((m) => ({ ...m })),
@@ -282,98 +301,7 @@ export function findNearestRoadNode(pos: Vec2): string {
  * Deterministic shortest path along Antalya street intersections (Dijkstra / A*)
  */
 export function findRoadPath(from: Vec2, to: Vec2): Vec2[] {
-  const startId = findNearestRoadNode(from);
-  const goalId = findNearestRoadNode(to);
-
-  if (startId === goalId) {
-    const node = ROAD_NODE_MAP[startId];
-    return [
-      { x: from.x, z: from.z },
-      { x: node.x, z: node.z },
-      { x: to.x, z: to.z },
-    ];
-  }
-
-  const dist: Record<string, number> = { [startId]: 0 };
-  const prev: Record<string, string | null> = { [startId]: null };
-  const unvisited = new Set<string>(ROAD_NODES.map((n) => n.id));
-
-  while (unvisited.size > 0) {
-    let current: string | null = null;
-    let best = Infinity;
-    for (const id of unvisited) {
-      const d = dist[id] ?? Infinity;
-      if (d < best) {
-        best = d;
-        current = id;
-      }
-    }
-    if (!current || best === Infinity) break;
-    if (current === goalId) break;
-    unvisited.delete(current);
-
-    const curNode = ROAD_NODE_MAP[current];
-    for (const neighborId of ROAD_EDGES[current] ?? []) {
-      if (!unvisited.has(neighborId)) continue;
-      const nb = ROAD_NODE_MAP[neighborId];
-      const alt = best + Math.hypot(nb.x - curNode.x, nb.z - curNode.z);
-      if (alt < (dist[neighborId] ?? Infinity)) {
-        dist[neighborId] = alt;
-        prev[neighborId] = current;
-      }
-    }
-  }
-
-  const nodePath: Vec2[] = [];
-  let cursor: string | null = goalId;
-  while (cursor) {
-    const n = ROAD_NODE_MAP[cursor];
-    nodePath.push({ x: n.x, z: n.z });
-    cursor = prev[cursor] ?? null;
-  }
-  nodePath.reverse();
-
-  // Drop first intersection node if player is already between nodePath[0] and nodePath[1] (prevents double-back ribbon)
-  let startIdx = 0;
-  if (nodePath.length >= 2) {
-    const direct = distance2D(from, nodePath[1]);
-    const viaFirst = distance2D(from, nodePath[0]) + distance2D(nodePath[0], nodePath[1]);
-    if (direct < viaFirst - 2) {
-      startIdx = 1;
-    }
-  }
-
-  // Stitch player start and exact target cleanly without backtracking
-  const points: Vec2[] = [{ x: from.x, z: from.z }];
-  for (let i = startIdx; i < nodePath.length; i++) {
-    const pt = nodePath[i];
-    if (distance2D(points[points.length - 1], pt) > 3) {
-      points.push(pt);
-    }
-  }
-  if (distance2D(points[points.length - 1], to) > 2) {
-    // When routing out onto the 3 intercity highway corridors, keep the route ribbon centered on the highway roadbed
-    if (to.x < -560) {
-      points.push({ x: to.x, z: 220 });
-    } else if (to.x > 560) {
-      points.push({ x: to.x, z: -110 });
-    } else if (to.z < -560) {
-      points.push({ x: 0, z: to.z });
-    } else {
-      // If destination is an off-road building/sanayi/gallery/site, route along the avenue to its driveway entrance first!
-      const drivewayPt = getNearestRoadDrivewayPoint(to);
-      if (
-        distance2D(drivewayPt, to) > 4 &&
-        distance2D(points[points.length - 1], drivewayPt) > 4
-      ) {
-        points.push(drivewayPt);
-      }
-    }
-    if (distance2D(points[points.length - 1], to) > 2) {
-      points.push({ x: to.x, z: to.z });
-    }
-  }
-  return points;
+  return findRegionalRoadPath(from, to);
 }
 
 export function getStreetNameAt(x: number, z: number): string {
@@ -1416,6 +1344,12 @@ export function loadSavedCompanyState(): CompanyState {
         ...(parsed.vehicleDirtByVehicle ?? {}),
       },
       negotiatedVehicleDiscounts: parsed.negotiatedVehicleDiscounts ?? {},
+      inventory: normalizeInventory(parsed.inventory),
+      phone: normalizePhone(parsed.phone, base.phone),
+      social: normalizeSocial(parsed.social),
+      injury: normalizeInjuryState(parsed.injury),
+      security: normalizeSecurity(parsed.security),
+      underground: normalizeUnderground(parsed.underground),
       totalFinesPaid: parsed.totalFinesPaid ?? 0,
       hunger: typeof parsed.hunger === 'number' ? Math.max(0, Math.min(100, parsed.hunger)) : 100,
       thirst: typeof parsed.thirst === 'number' ? Math.max(0, Math.min(100, parsed.thirst)) : 100,

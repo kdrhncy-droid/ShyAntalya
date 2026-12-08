@@ -38,7 +38,8 @@ export function getGalleryVehiclePricing(
   const def = VEHICLE_MAP[vehicleId];
   const baseListPriceTL = def ? def.price : 0;
   const galleryPriceTL = Math.round(baseListPriceTL * mult);
-  const discountPct = state.negotiatedVehicleDiscounts?.[vehicleId] ?? 0;
+  const discountPct = state.negotiatedDiscountsByGallery?.[gallery.id]?.[vehicleId]
+    ?? (gallery.id === 'showroom_07' ? state.negotiatedVehicleDiscounts?.[vehicleId] : undefined) ?? 0;
   const finalPriceTL = Math.round(galleryPriceTL * (1 - discountPct / 100));
 
   return {
@@ -85,7 +86,8 @@ export function negotiateGalleryVehicle(
   }
 
   const maxDiscount = gallery.maxBargainDiscountPct ?? 15;
-  const existing = state.negotiatedVehicleDiscounts?.[vehicleId] ?? 0;
+  const existing = state.negotiatedDiscountsByGallery?.[gallery.id]?.[vehicleId]
+    ?? (gallery.id === 'showroom_07' ? state.negotiatedVehicleDiscounts?.[vehicleId] : undefined) ?? 0;
   if (existing >= maxDiscount) {
     const pricing = getGalleryVehiclePricing(state, vehicleId, gallery.id);
     return {
@@ -101,10 +103,13 @@ export function negotiateGalleryVehicle(
   const nextDiscount = Math.min(maxDiscount, existing + step);
   const nextState: CompanyState = {
     ...state,
-    negotiatedVehicleDiscounts: {
-      ...(state.negotiatedVehicleDiscounts ?? {}),
-      [vehicleId]: nextDiscount,
+    negotiatedDiscountsByGallery: {
+      ...state.negotiatedDiscountsByGallery,
+      [gallery.id]: { ...state.negotiatedDiscountsByGallery?.[gallery.id], [vehicleId]: nextDiscount },
     },
+    negotiatedVehicleDiscounts: gallery.id === 'showroom_07'
+      ? { ...state.negotiatedVehicleDiscounts, [vehicleId]: nextDiscount }
+      : state.negotiatedVehicleDiscounts,
   };
   const pricing = getGalleryVehiclePricing(nextState, vehicleId, gallery.id);
 
@@ -307,7 +312,7 @@ export function getNearestRoadDrivewayPoint(target: Vec2): Vec2 | null {
   // Only apply within the 11x11 city grid
   if (Math.abs(target.x) > 560 || Math.abs(target.z) > 560) return null;
 
-  let bestRx = ROAD_X[0];
+  let bestRx: number = ROAD_X[0];
   let minDx = Infinity;
   for (const rx of ROAD_X) {
     const d = Math.abs(target.x - rx);
@@ -317,7 +322,7 @@ export function getNearestRoadDrivewayPoint(target: Vec2): Vec2 | null {
     }
   }
 
-  let bestRz = ROAD_Z[0];
+  let bestRz: number = ROAD_Z[0];
   let minDz = Infinity;
   for (const rz of ROAD_Z) {
     const d = Math.abs(target.z - rz);

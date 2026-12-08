@@ -1,3 +1,11 @@
+import { acceptUndergroundJob, finishUndergroundJob, failUndergroundJob, tickUnderground, UNDERGROUND_STOPS } from './game/jobs/underground';
+import { POLICE_EVENT, POLICE_STATION, UNDERGROUND_DEALER, performPoliceCheck, payOutstandingFines, issuePermit, acquireWeapon, buyContraband, sellContraband, consumeContraband } from './game/interactions/security';
+import { HOSPITAL } from './game/buildings/hospital';
+import { ACCIDENT_EVENT, applyAccident, requestEmergencyCare, type AccidentEvent } from './game/interactions/accidents';
+import { addPost, toggleLike, commentOnPost, deletePost, toggleLive, tickLive } from './game/phone/social';
+import { addContact, removeContact } from './game/phone/contacts';
+import { buyToBackpack, consumeBackpackProduct, moveInventoryItem, type InventoryContainer, type InventoryItemId } from './game/inventory/inventory';
+import type { OuterDistrict } from './game/districts/outerDistrictsData';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CourierTablet } from './components/CourierTablet';
 import { DrivingHUD } from './components/DrivingHUD';
@@ -90,6 +98,7 @@ import {
   MallFoodItemId,
   OuterDistrictHub,
   OuterHubId,
+  PoiLocation,
   RegionalContractId,
   SanayiShopId,
   SanayiWorkshopLocation,
@@ -256,6 +265,26 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
 
+  useEffect(() => {
+    const onAccident = (event: Event) => {
+      const detail = (event as CustomEvent<AccidentEvent>).detail;
+      if (!detail || (detail.type !== 'pedestrian' && detail.type !== 'player')) return;
+      setCompany(prev => applyAccident(prev, detail));
+      showToast(detail.type === 'pedestrian' ? 'Yaya Kazası' : 'Trafik Kazası', detail.type === 'pedestrian' ? 'Ceza ve kaza kaydı işlendi.' : 'Yaralandın; sağlık durumunu kontrol et.');
+    };
+    window.addEventListener(ACCIDENT_EVENT, onAccident);
+    return () => window.removeEventListener(ACCIDENT_EVENT, onAccident);
+  }, [showToast]);
+
+  useEffect(() => {
+    const onPoliceCheck = () => {
+      setCompany(prev => performPoliceCheck(prev).state);
+      showToast('Polis GBT sorgulaması', 'Sorgu ve olası arama sonucu Asayiş uygulamasına işlendi.');
+    };
+    window.addEventListener(POLICE_EVENT, onPoliceCheck);
+    return () => window.removeEventListener(POLICE_EVENT, onPoliceCheck);
+  }, [showToast]);
+
   const vehicleStats = useMemo(() => getVehicleStats(company), [company]);
   const hiredDriversCount = useMemo(
     () => company.drivers.filter((d) => d.hired).length,
@@ -290,7 +319,8 @@ export default function App() {
       realEstateOpen ||
       showroomModal.open ||
       sanayiModal.open ||
-      Boolean(mallModalId);
+      Boolean(mallModalId) ||
+      phase3Modal.open;
     const interval = window.setInterval(() => {
       if (!isMenuPaused) {
         setActiveDelivery((prev) => {
@@ -305,15 +335,18 @@ export default function App() {
         const needs = isMenuPaused
           ? { hunger: prev.hunger, thirst: prev.thirst, energy: prev.energy }
           : stepSurvivalNeeds(prev.hunger, prev.thirst, 1, telemetry.isSprinting, prev.energy);
-        return {
+        const live = isMenuPaused ? { social: prev.social, income: 0 } : tickLive(prev.social);
+        const next = {
           ...prev,
-          money: prev.money + tickIncome,
-          totalEarnings: prev.totalEarnings + tickIncome,
+          social: live.social,
+          money: prev.money + tickIncome + live.income,
+          totalEarnings: prev.totalEarnings + tickIncome + live.income,
           gameClockMinutes: (prev.gameClockMinutes + 0.65) % 1440,
           hunger: needs.hunger,
           thirst: needs.thirst,
           energy: needs.energy,
         };
+        return isMenuPaused ? next : tickUnderground(next);
       });
     }, 1000);
     return () => window.clearInterval(interval);
@@ -327,6 +360,7 @@ export default function App() {
     showroomModal.open,
     sanayiModal.open,
     mallModalId,
+    phase3Modal.open,
     telemetry.isSprinting,
   ]);
 
@@ -488,6 +522,7 @@ export default function App() {
 
   const handleAcceptJob = useCallback(
     (job: DeliveryJob) => {
+      if (company.underground.active) { showToast('Sipariş alınamadı', 'Önce aktif yeraltı işini tamamla veya iptal et.'); return; }
       soundEngine.playPickup();
       setBranchWaypoint(null);
       setActiveDelivery({
@@ -501,7 +536,7 @@ export default function App() {
       setTabletOpen(false);
       showToast('Sipariş Alındı!', `Alım noktası: ${job.pickup.name}`);
     },
-    [showToast]
+    [showToast, company.underground.active]
   );
 
   const handleApplyCareer = useCallback(
@@ -551,6 +586,13 @@ export default function App() {
     },
     [showToast]
   );
+
+  const handleNavigateToFuel = useCallback((fuel: PoiLocation) => {
+    soundEngine.playClick();
+    setBranchWaypoint({ name: fuel.name, x: fuel.x, z: fuel.z });
+    setTabletOpen(false); setFullMapOpen(false);
+    showToast('Benzinlik rotası oluşturuldu', fuel.name);
+  }, [showToast]);
 
   const handleNavigateToMall = useCallback(
     (mall: MallDefinition) => {
@@ -675,6 +717,13 @@ export default function App() {
     [showToast]
   );
 
+  const handleNavigateToDistrict = useCallback((district: OuterDistrict) => {
+    soundEngine.playClick();
+    setBranchWaypoint({ name: district.name, x: district.x, z: district.z });
+    setFullMapOpen(false);
+    showToast(`${district.name} rotası oluşturuldu`, `${district.landmark} · Ücretsiz açık bölge`);
+  }, [showToast]);
+
   const handleStartRegionalContract = useCallback(
     (contractId: RegionalContractId) => {
       setCompany((prev) => {
@@ -796,6 +845,38 @@ export default function App() {
     },
     [showToast]
   );
+
+  const handleBuyToBackpack = useCallback((productId: HeldItemId) => {
+    setCompany((prev) => {
+      const result = buyToBackpack(prev, productId);
+      if (!result.ok) { showToast('Çantaya alınamadı', result.reason); return prev; }
+      soundEngine.playPickup();
+      showToast('Ürün çantaya eklendi');
+      return result.nextState;
+    });
+  }, [showToast]);
+
+  const inventoryAccess = {
+    nearVehicle: !telemetry.isOnFoot || telemetry.nearVehicle,
+    stopped: telemetry.speedKmh < 2,
+    nearGarage: Math.hypot(telemetry.x + 3.2, telemetry.z - 38) < 30,
+  };
+  const handleMoveInventory = useCallback((from: InventoryContainer, to: InventoryContainer, item: InventoryItemId) => {
+    setCompany((prev) => {
+      const result = moveInventoryItem(prev, from, to, item, 1, inventoryAccess);
+      if (!result.ok) { showToast('Aktarım yapılamadı', result.reason); return prev; }
+      soundEngine.playClick();
+      return result.nextState;
+    });
+  }, [inventoryAccess.nearVehicle, inventoryAccess.nearGarage, inventoryAccess.stopped, showToast]);
+  const handleConsumeInventory = useCallback((id: HeldItemId) => {
+    setCompany((prev) => {
+      const result = consumeBackpackProduct(prev, id);
+      if (!result.ok) { showToast('Ürün tüketilemedi', result.reason); return prev; }
+      soundEngine.playPickup();
+      return result.nextState;
+    });
+  }, [showToast]);
 
   const handleConsumeHeldItem = useCallback(() => {
     setCompany((prev) => {
@@ -1306,7 +1387,7 @@ export default function App() {
   );
 
   return (
-    <main className="relative w-full h-full overflow-hidden bg-[#0e1116]">
+    <main className="relative w-full h-full overflow-hidden bg-[#0e1116]" data-player-x={telemetry.x} data-player-z={telemetry.z} data-player-heading={telemetry.heading} data-player-on-foot={telemetry.isOnFoot}>
       {/* Isolated 3D Antalya WebGL Canvas (mounts once, never tears down on HUD updates) */}
       <AntalyaViewport
         screenState={screenState}
@@ -1437,6 +1518,12 @@ export default function App() {
         />
       )}
 
+      {screenState === 'playing' && company.underground.active && !tabletOpen && !fullMapOpen && (
+        <div data-testid="underground-hud" className="pointer-events-none absolute top-28 left-4 z-20 rounded-xl bg-slate-950/90 border border-amber-400/40 px-3 py-2 text-xs text-amber-100 shadow-lg">
+          Riskli iş · {UNDERGROUND_STOPS.find(stop => stop.id === company.underground.active?.destinationId)?.name} · {Math.floor(company.underground.active.remainingSeconds / 60)}:{String(company.underground.active.remainingSeconds % 60).padStart(2, '0')}
+        </div>
+      )}
+
       {/* Full-Screen Interactive Antalya City Map Modal */}
       {screenState === 'playing' && fullMapOpen && (
         <FullAntalyaMapModal
@@ -1459,6 +1546,7 @@ export default function App() {
           rentedApartmentId={company.rentedApartmentId}
           onSelectBranchWaypoint={handleNavigateToBranch}
           onSelectShopWaypoint={handleNavigateToShop}
+          onSelectFuelWaypoint={handleNavigateToFuel}
           onSelectMallWaypoint={handleNavigateToMall}
           onSelectRealEstateWaypoint={handleNavigateToRealEstate}
           onSelectShowroomWaypoint={handleNavigateToShowroom}
@@ -1466,7 +1554,10 @@ export default function App() {
           onSelectDoguGarajiWaypoint={handleNavigateToDoguGaraji}
           onSelectApartmentWaypoint={handleNavigateToApartment}
           onSelectLandmarkWaypoint={handleNavigateToLandmark}
+          onSelectHospital={() => { setBranchWaypoint({name:HOSPITAL.name,x:HOSPITAL.entranceX,z:HOSPITAL.entranceZ}); setFullMapOpen(false); showToast('Hastane rotası oluşturuldu', HOSPITAL.name); }}
+          onSelectPoliceStation={() => { setBranchWaypoint({name:POLICE_STATION.name,x:POLICE_STATION.entranceX,z:POLICE_STATION.entranceZ}); setFullMapOpen(false); showToast('Karakol rotası oluşturuldu', POLICE_STATION.name); }}
           onSelectOuterHubWaypoint={handleNavigateToOuterHub}
+          onSelectOuterDistrict={handleNavigateToDistrict}
           onClose={() => {
             soundEngine.playClick();
             setFullMapOpen(false);
@@ -1557,6 +1648,7 @@ export default function App() {
           heldItem={company.heldItem}
           heldItemUses={company.heldItemUses}
           onBuyProduct={handleBuyShopProduct}
+          onBuyToBackpack={handleBuyToBackpack}
           onWorkShift={handleWorkShopShift}
           onClose={() => {
             soundEngine.playClick();
@@ -1640,6 +1732,70 @@ export default function App() {
           onNavigateToRealEstate={handleNavigateToRealEstate}
           onNavigateToApartment={handleNavigateToApartment}
           onRentApartment={handleRentApartment}
+          nearPoliceStation={telemetry.isOnFoot && Math.hypot(telemetry.x - POLICE_STATION.entranceX, telemetry.z - POLICE_STATION.entranceZ) < 14}
+          nearDealer={telemetry.isOnFoot && Math.hypot(telemetry.x - UNDERGROUND_DEALER.entranceX, telemetry.z - UNDERGROUND_DEALER.entranceZ) < 12}
+          onNavigateSecurity={destination => {
+            const place = destination === 'station' ? POLICE_STATION : UNDERGROUND_DEALER;
+            setBranchWaypoint({name: place.name, x: place.entranceX, z: place.entranceZ});
+            setTabletOpen(false); showToast('Rota oluşturuldu', place.name);
+          }}
+          onSecurityAction={action => {
+            const station = telemetry.isOnFoot && Math.hypot(telemetry.x - POLICE_STATION.entranceX, telemetry.z - POLICE_STATION.entranceZ) < 14;
+            const dealer = telemetry.isOnFoot && Math.hypot(telemetry.x - UNDERGROUND_DEALER.entranceX, telemetry.z - UNDERGROUND_DEALER.entranceZ) < 12;
+            const result = action === 'payFine' ? payOutstandingFines(company, station) : action === 'permit' ? issuePermit(company, station) : action === 'legalWeapon' ? acquireWeapon(company, 'station', station) : action === 'illegalWeapon' ? acquireWeapon(company, 'dealer', dealer) : action === 'buyGoods' ? buyContraband(company, dealer) : action === 'sellGoods' ? sellContraband(company, dealer) : consumeContraband(company);
+            if (result.ok) setCompany(result.state);
+            showToast('Asayiş', result.reason);
+          }}
+          onUndergroundAction={action => {
+            const nearDealer = telemetry.isOnFoot && Math.hypot(telemetry.x - UNDERGROUND_DEALER.entranceX, telemetry.z - UNDERGROUND_DEALER.entranceZ) < 12;
+            if (action === 'route') {
+              const target = UNDERGROUND_STOPS.find(stop => stop.id === company.underground.active?.destinationId);
+              if (target) { setBranchWaypoint({name:target.name,x:target.x,z:target.z}); setTabletOpen(false); showToast('İş rotası oluşturuldu', target.name); }
+              return;
+            }
+            if (action === 'cancel') {
+              if (!company.underground.active) { showToast('Yeraltı işi', 'Aktif iş yok.'); return; }
+              setCompany(prev => failUndergroundJob(prev)); setBranchWaypoint(null); showToast('İş iptal edildi', 'Teminat ve itibar kaybedildi.'); return;
+            }
+            if (action === 'start' && activeDelivery) { showToast('Yeraltı işi', 'Önce aktif teslimatını tamamla veya iptal et.'); return; }
+            const result = action === 'start' ? acceptUndergroundJob(company, nearDealer) : finishUndergroundJob(company, {x:telemetry.x,z:telemetry.z}, telemetry.isOnFoot);
+            if (result.ok) {
+              setCompany(result.state);
+              if (action === 'start' && result.state.underground.active) {
+                const target=UNDERGROUND_STOPS.find(stop => stop.id === result.state.underground.active?.destinationId);
+                if (target) { setBranchWaypoint({name:target.name,x:target.x,z:target.z}); setTabletOpen(false); }
+              } else if (action === 'finish') setBranchWaypoint(null);
+            }
+            showToast('Yeraltı işi', result.message);
+          }}
+          onEmergencyCare={() => {
+            const nearHospital = Math.hypot(telemetry.x - HOSPITAL.entranceX, telemetry.z - HOSPITAL.entranceZ) < 14 && telemetry.speedKmh < 2;
+            const result = requestEmergencyCare(company, nearHospital);
+            if (result.error) showToast('Sağlık desteği', result.error);
+            else { setCompany(result.state); showToast('Sağlık desteği', 'Tedavi tamamlandı.'); }
+          }}
+          onNavigateHospital={() => {
+            setBranchWaypoint({ name: HOSPITAL.name, x: HOSPITAL.entranceX, z: HOSPITAL.entranceZ });
+            setTabletOpen(false); showToast('Hastane rotası oluşturuldu', HOSPITAL.name);
+          }}
+          onPublishPhoto={(image, caption) => {
+            const result = addPost(company.social, image, caption);
+            if (!result.error) setCompany(prev => ({ ...prev, social: result.social }));
+            return result.error;
+          }}
+          onToggleLive={() => setCompany(prev => ({ ...prev, social: toggleLive(prev.social) }))}
+          onLikePhoto={id => setCompany(prev => ({ ...prev, social: toggleLike(prev.social, id) }))}
+          onCommentPhoto={(id, text) => setCompany(prev => ({ ...prev, social: commentOnPost(prev.social, id, text) }))}
+          onDeletePhoto={id => setCompany(prev => ({ ...prev, social: deletePost(prev.social, id) }))}
+          onAddContact={(name, number) => {
+            const result = addContact(company.phone, name, number);
+            if (!result.error) setCompany(prev => ({ ...prev, phone: result.phone }));
+            return result.error;
+          }}
+          onRemoveContact={(id) => setCompany(prev => ({ ...prev, phone: removeContact(prev.phone, id) }))}
+          inventoryAccess={inventoryAccess}
+          onMoveInventory={handleMoveInventory}
+          onConsumeInventory={handleConsumeInventory}
         />
       )}
 
